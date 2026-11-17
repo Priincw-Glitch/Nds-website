@@ -17,6 +17,8 @@ class ServiceResource extends JsonResource
             'icon' => $this->icon,
             'image' => $this->image,
             'image_url' => \App\Support\ApiAsset::url($request, $this->image),
+            'hero_background_image' => $this->hero_background_image,
+            'hero_background_url' => \App\Support\ApiAsset::url($request, $this->hero_background_image),
             'short_description' => $this->short_description,
             'content' => $this->content,
             'benefits' => $this->benefits,

@@ -7,10 +7,10 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * Validasi Manajemen Layanan oleh admin.
  *
- * Admin hanya mengelola informasi dasar: nama, deskripsi singkat, gambar,
- * status tayang, dan urutan. Konten detail halaman (hero, section, FAQ,
- * benefits) dikelola developer lewat preset, sehingga request ini tidak
- * menerima dan tidak pernah menimpa field tersebut.
+ * Admin mengelola informasi dasar: nama, deskripsi singkat, gambar thumbnail,
+ * background hero halaman detail, status tayang, dan urutan. Konten detail
+ * lainnya (hero text, section, FAQ, benefits) dikelola developer lewat preset,
+ * sehingga request ini tidak pernah menimpa field tersebut.
  */
 class StoreServiceRequest extends FormRequest
 {
@@ -25,6 +25,8 @@ class StoreServiceRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'short_description' => ['nullable', 'string', 'max:1000'],
             'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'hero_background_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'remove_hero_background' => ['nullable', 'boolean'],
             'is_published' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ];

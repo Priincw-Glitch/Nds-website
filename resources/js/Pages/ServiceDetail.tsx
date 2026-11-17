@@ -37,24 +37,20 @@ function resolveImage(value?: string | null): string | undefined {
     return storageUrl(path);
 }
 
-function ServiceDetailView({ service, related, settings }: ServiceDetailProps) {
+function ServiceDetailView({ service, related }: ServiceDetailProps) {
     useHeroAnimation();
     useGsapReveal();
 
-    // Hero: gambar layanan > gambar latar kategori (Pengaturan Situs).
-    const heroBgImage =
-        resolveImage(service.image) ||
-        (service.category?.slug === "application"
-            ? settings?.service_bg_application
-            : settings?.service_bg_solution) ||
-        null;
+    // Background hero individual layanan. Kosong berarti hero memakai warna
+    // navy polos — tanpa fallback gambar kategori atau gambar layanan lain.
+    const heroBgImage = resolveImage(service.hero_background_image) ?? null;
 
     const visibleSections = (service.sections ?? []).filter(
         (section) => section.is_visible !== false,
     );
     const view = visibleSections.length > 0
         ? <SectionedView service={service} related={related} heroBgImage={heroBgImage} />
-        : <LegacyDetailView service={service} related={related} settings={settings} heroBgImage={heroBgImage} />;
+        : <LegacyDetailView service={service} related={related} heroBgImage={heroBgImage} />;
 
     return (
         <>
@@ -111,9 +107,8 @@ function SectionedView({
 function LegacyDetailView({
     service,
     related,
-    settings,
     heroBgImage,
-}: ServiceDetailProps & { heroBgImage: string | null }) {
+}: Pick<ServiceDetailProps, "service" | "related"> & { heroBgImage: string | null }) {
     function toLines(text?: string | null): string[] {
         if (!text) return [];
         return text

@@ -73,8 +73,6 @@ class SettingAdminController extends Controller
 
         $values['logo_path'] = CompanySetting::get('logo_path', '/images/logo.png');
         $values['hero_bg_image'] = CompanySetting::get('hero_bg_image', '/images/hero-bg.jpg');
-        $values['service_bg_application'] = CompanySetting::get('service_bg_application', '');
-        $values['service_bg_solution'] = CompanySetting::get('service_bg_solution', '');
 
         return Inertia::render('Admin/Settings/Edit', [
             'fields' => $this->settings,
@@ -105,8 +103,6 @@ class SettingAdminController extends Controller
         $request->validate([
             'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
             'hero_image' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:4096',
-            'application_bg_image' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:4096',
-            'solution_bg_image' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:4096',
         ]);
 
         // Upload Logo Perusahaan
@@ -131,22 +127,6 @@ class SettingAdminController extends Controller
 
             $heroPath = $request->file('hero_image')->store('hero', 'public');
             CompanySetting::set('hero_bg_image', '/storage/' . $heroPath, 'text');
-        }
-
-        // Upload Background Halaman Layanan per Kategori (Aplikasi & Solusi)
-        foreach ([
-            'application_bg_image' => 'service_bg_application',
-            'solution_bg_image' => 'service_bg_solution',
-        ] as $fileKey => $settingKey) {
-            if ($request->hasFile($fileKey)) {
-                $old = CompanySetting::get($settingKey);
-                if ($old && str_starts_with($old, '/storage/')) {
-                    Storage::disk('public')->delete(str_replace('/storage/', '', $old));
-                }
-
-                $bgPath = $request->file($fileKey)->store('services-bg', 'public');
-                CompanySetting::set($settingKey, '/storage/' . $bgPath, 'text');
-            }
         }
 
         // Simpan nilai pengaturan

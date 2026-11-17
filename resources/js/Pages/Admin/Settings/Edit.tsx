@@ -24,36 +24,15 @@ interface Props {
     activeTab?: string;
 }
 
-// Konfigurasi background halaman detail layanan per kategori
-const serviceBgFields = [
-    {
-        fileKey: "application_bg_image",
-        settingKey: "service_bg_application",
-        title: "Layanan Aplikasi Bisnis",
-        hint: "Web Development, Software Application, Management Network.",
-    },
-    {
-        fileKey: "solution_bg_image",
-        settingKey: "service_bg_solution",
-        title: "Layanan Infrastruktur & Solusi",
-        hint: "IT Consultant, Server Management, CCTV.",
-    },
-] as const;
-
-type ServiceBgFileKey = (typeof serviceBgFields)[number]["fileKey"];
-
 export default function SettingsEdit({ fields, values, activeTab = "company" }: Props) {
     const [currentTab, setCurrentTab] = useState<string>(activeTab);
     const [logoPreview, setLogoPreview] = useState<string | null>(null);
     const [heroPreview, setHeroPreview] = useState<string | null>(null);
-    const [serviceBgPreviews, setServiceBgPreviews] = useState<Partial<Record<ServiceBgFileKey, string>>>({});
 
     const { data, setData, post, processing, errors } = useForm<Record<string, string | File | null>>({
         ...values,
         logo: null,
         hero_image: null,
-        application_bg_image: null,
-        solution_bg_image: null,
         _method: "put",
         _tab: currentTab,
     });
@@ -82,18 +61,6 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
         }
     };
 
-    const handleServiceBgChange = (fileKey: ServiceBgFileKey) => (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            setData(fileKey, file);
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setServiceBgPreviews((prev) => ({ ...prev, [fileKey]: reader.result as string }));
-            };
-            reader.readAsDataURL(file);
-        }
-    };
-
     const handleTabChange = (tabId: string) => {
         setCurrentTab(tabId);
         setData("_tab", tabId);
@@ -107,7 +74,6 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
             onSuccess: () => {
                 setLogoPreview(null);
                 setHeroPreview(null);
-                setServiceBgPreviews({});
             },
         });
     };
@@ -115,7 +81,6 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
     const tabs = [
         { id: "company", label: "Profil Perusahaan", icon: Building },
         { id: "homepage", label: "Konten Beranda", icon: Home },
-        { id: "media", label: "Background Layanan", icon: ImageIcon },
         { id: "contact", label: "Kontak & Alamat", icon: Phone },
         { id: "social", label: "Media Sosial", icon: Share2 },
         { id: "seo", label: "SEO Default", icon: Search },
@@ -362,86 +327,6 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                                     );
                                 })}
                             </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* 3. TAB: BACKGROUND LAYANAN */}
-                {currentTab === "media" && (
-                    <div className="rounded-2xl border border-border-soft bg-white p-6 shadow-subtle">
-                        <div className="flex items-center gap-2 border-b border-border-soft pb-4 mb-5">
-                            <ImageIcon className="h-4 w-4 text-tech-blue" />
-                            <h2 className="text-sm font-bold text-navy">Background Gambar Halaman Layanan</h2>
-                        </div>
-                        <p className="text-xs text-body-text mb-5">
-                            Latar belakang hero halaman detail layanan. Isi background default per kategori di
-                            bawah; gambar masing-masing layanan dikelola di menu Layanan.
-                        </p>
-
-                        <div className="space-y-5">
-
-                            <div className="rounded-xl border border-border-soft bg-white p-4">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-body-text">
-                                    Background Default Per Kategori <span className="font-medium normal-case text-body-text">(dipakai jika menu layanan tidak punya gambar sendiri)</span>
-                                </p>
-                            </div>
-                            {serviceBgFields.map((field) => {
-                                const currentSrc =
-                                    serviceBgPreviews[field.fileKey] || (values[field.settingKey] as string) || "";
-                                return (
-                                    <div key={field.fileKey} className="rounded-xl border border-border-soft bg-light-gray p-5">
-                                        <h3 className="text-xs font-bold text-navy">{field.title}</h3>
-                                        <p className="mt-0.5 text-[11px] text-body-text">{field.hint}</p>
-
-                                        <div className="mt-4 flex flex-col gap-5 sm:flex-row sm:items-center">
-                                            <div className="relative h-24 w-40 shrink-0 overflow-hidden rounded-xl border border-border-soft bg-navy">
-                                                {currentSrc ? (
-                                                    <img
-                                                        src={currentSrc}
-                                                        alt={`Background ${field.title}`}
-                                                        className="h-full w-full object-cover opacity-60"
-                                                    />
-                                                ) : (
-                                                    <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-electric-light/70">
-                                                        <ImageIcon className="h-5 w-5" />
-                                                        <span className="text-[10px] font-semibold">Belum ada gambar</span>
-                                                    </div>
-                                                )}
-                                                {currentSrc && (
-                                                    <span className="absolute bottom-1 right-2 text-[10px] font-bold text-white/80 bg-black/50 px-1.5 py-0.5 rounded">
-                                                        Preview
-                                                    </span>
-                                                )}
-                                            </div>
-
-                                            <div className="flex-1 space-y-2">
-                                                <p className="text-xs text-body-text">
-                                                    Format: <span className="font-semibold text-navy">PNG, JPG, WEBP</span> (maks. 4MB, rekomendasi resolusi minimal 1920x1080px). Dikosongkan = hero berwarna navy polos.
-                                                </p>
-                                                <div>
-                                                    <input
-                                                        type="file"
-                                                        id={field.fileKey}
-                                                        accept="image/png,image/jpeg,image/jpg,image/webp"
-                                                        onChange={handleServiceBgChange(field.fileKey)}
-                                                        className="hidden"
-                                                    />
-                                                    <label
-                                                        htmlFor={field.fileKey}
-                                                        className="btn-secondary inline-flex items-center gap-1.5 cursor-pointer py-2 text-xs"
-                                                    >
-                                                        <Upload className="h-3.5 w-3.5" />
-                                                        <span>Unggah Gambar</span>
-                                                    </label>
-                                                    {errors[field.fileKey] && (
-                                                        <p className="form-error mt-2">{errors[field.fileKey]}</p>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                );
-                            })}
                         </div>
                     </div>
                 )}

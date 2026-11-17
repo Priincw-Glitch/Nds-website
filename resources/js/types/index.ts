@@ -24,6 +24,8 @@ export interface ServiceItem {
     hero_cta_url?: string | null;
     hero_secondary_cta_text?: string | null;
     hero_secondary_cta_url?: string | null;
+    // Background hero individual layanan (path relatif disk "public").
+    hero_background_image?: string | null;
     sections?: ServiceSectionData[];
     service_category_id?: number;
     category?: { id: number; name: string; slug: string };
@@ -183,9 +185,6 @@ export interface CompanySettings {
     hero_secondary_cta_url?: string | null;
     hero_tagline?: string | null;
     hero_bg_image?: string | null;
-    // Background Halaman Detail Layanan (per kategori)
-    service_bg_application?: string | null;
-    service_bg_solution?: string | null;
     // Visibilitas Section
     show_coverage_section?: string | null;
     show_services_section?: string | null;

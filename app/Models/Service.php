@@ -19,6 +19,7 @@ class Service extends Model
         'hero_title', 'hero_description', 'hero_layout',
         'hero_cta_text', 'hero_cta_url',
         'hero_secondary_cta_text', 'hero_secondary_cta_url',
+        'hero_background_image',
     ];
 
     protected $casts = [

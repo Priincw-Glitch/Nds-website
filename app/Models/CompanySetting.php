@@ -24,8 +24,6 @@ class CompanySetting extends Model
         'hero_eyebrow', 'hero_title', 'hero_subtitle', 'hero_description',
         'hero_cta_text', 'hero_cta_url', 'hero_secondary_cta_text', 'hero_secondary_cta_url',
         'hero_tagline', 'hero_bg_image',
-        // Background Halaman Detail Layanan (per kategori)
-        'service_bg_application', 'service_bg_solution',
         // Visibilitas Section Beranda
         'show_coverage_section', 'show_services_section', 'show_targets_section',
         'show_promos_section', 'show_articles_section', 'show_cta_section',
@@ -36,7 +34,7 @@ class CompanySetting extends Model
     protected $fillable = ['key', 'value', 'type'];
 
     /** Key yang menyimpan path file di disk "public" dengan prefix "/storage/". */
-    private const STORAGE_FILE_KEYS = ['logo_path', 'hero_bg_image', 'service_bg_application', 'service_bg_solution'];
+    private const STORAGE_FILE_KEYS = ['logo_path', 'hero_bg_image'];
 
     public static function allSettings(): array
     {
