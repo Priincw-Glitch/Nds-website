@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import gsap from "gsap";
@@ -109,9 +109,50 @@ function ServiceGalleryCard({
 }
 
 /**
+ * Panel pengganti thumbnail: bidang navy dengan kategori dan judul proyek.
+ * Proyek yang belum punya dokumentasi foto tetap tampil sebagai kartu utuh,
+ * bukan kotak kosong, sehingga baris marquee tidak berlubang.
+ */
+function ProjectFallbackPanel({ project }: { project: ProjectItem }) {
+    const category = project.category?.trim() ?? "";
+    const client = project.client?.trim() ?? "";
+    const showClient = client !== "" && client !== "-";
+
+    return (
+        <div className="absolute inset-0 flex flex-col justify-between bg-navy p-3.5 sm:p-4 lg:p-5">
+            {/* Garis dalam menandai bidang kartu tanpa foto, bukan hiasan. */}
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-2 border border-white/10 sm:inset-3"
+            />
+            <p aria-hidden="true" className="relative text-[10px] font-semibold text-white/70">
+                NDS
+            </p>
+
+            <div className="relative min-w-0">
+                {category !== "" && (
+                    <p className="mb-1 line-clamp-1 text-[10px] font-medium text-electric-light sm:text-[11px]">
+                        {category}
+                    </p>
+                )}
+                <p className="line-clamp-2 text-xs font-semibold leading-snug text-white sm:text-sm lg:text-base">
+                    {project.title}
+                </p>
+                {showClient && (
+                    <p className="mt-1 hidden line-clamp-1 text-[11px] text-white/70 sm:block">
+                        Klien: {client}
+                    </p>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/**
  * Kartu Proyek (baris bawah, lebih ringkas dari layanan).
  * Tinggi desktop 220-270px dalam rasio landscape 16:10.
- * Menampilkan hasil kerja nyata dengan minimal caption.
+ * Thumbnail dipakai bila tersedia; bila kosong atau gagal dimuat, kartu
+ * memakai panel navy dengan kategori dan judul proyek.
  */
 function ProjectGalleryCard({
     project,
@@ -120,10 +161,11 @@ function ProjectGalleryCard({
     project: ProjectItem;
     isStatic?: boolean;
 }) {
-    const [useFallback, setUseFallback] = useState(false);
+    const [imageFailed, setImageFailed] = useState(false);
 
-    const src = project.thumbnail ? storageUrl(project.thumbnail) : "";
-    const showImage = src !== "" && !useFallback;
+    const thumbnail = project.thumbnail?.trim() ?? "";
+    const src = thumbnail === "" ? undefined : storageUrl(thumbnail);
+    const showImage = Boolean(src) && !imageFailed;
 
     return (
         <figure
@@ -133,38 +175,41 @@ function ProjectGalleryCard({
                     : "shrink-0 w-[184px] h-[115px] min-[430px]:w-[216px] min-[430px]:h-[135px] sm:w-[264px] sm:h-[165px] md:w-[304px] md:h-[190px] lg:w-[352px] lg:h-[220px] xl:w-[432px] xl:h-[270px]"
             }`}
         >
-            {showImage && (
-                <img
-                    src={src}
-                    alt={`Proyek ${project.title}`}
-                    decoding="async"
-                    onError={() => setUseFallback(true)}
-                    className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                />
+            {showImage ? (
+                <>
+                    <img
+                        src={src}
+                        alt={`Proyek ${project.title}`}
+                        decoding="async"
+                        onError={() => setImageFailed(true)}
+                        className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                    />
+
+                    {/* Scrim navy agar caption tetap terbaca di atas foto. */}
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy/85 via-navy/15 to-transparent transition-opacity duration-300"
+                    />
+
+                    <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 sm:p-3.5">
+                        {project.category && (
+                            <p className="line-clamp-1 text-[10px] font-medium text-electric-light sm:text-[11px]">
+                                {project.category}
+                            </p>
+                        )}
+                        <p className="line-clamp-1 text-xs font-semibold text-white sm:text-sm">
+                            {project.title}
+                        </p>
+                        {project.client && project.client !== "-" && (
+                            <p className="mt-0.5 hidden line-clamp-1 text-[11px] text-white/70 sm:block">
+                                Klien: {project.client}
+                            </p>
+                        )}
+                    </figcaption>
+                </>
+            ) : (
+                <ProjectFallbackPanel project={project} />
             )}
-
-            {/* Scrim navy: pada gambar gagal dimuat, latar navy tetap menjaga
-                kontinuitas baris dan caption tetap terbaca. */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy/85 via-navy/15 to-transparent transition-opacity duration-300"
-            />
-
-            <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 sm:p-3.5">
-                {project.category && (
-                    <p className="line-clamp-1 text-[10px] font-medium text-electric-light sm:text-[11px]">
-                        {project.category}
-                    </p>
-                )}
-                <p className="line-clamp-1 text-xs font-semibold text-white sm:text-sm">
-                    {project.title}
-                </p>
-                {project.client && project.client !== "-" && (
-                    <p className="mt-0.5 hidden line-clamp-1 text-[11px] text-white/70 sm:block">
-                        Klien: {project.client}
-                    </p>
-                )}
-            </figcaption>
         </figure>
     );
 }
@@ -314,15 +359,10 @@ export function ServicesProjectsGallery({
 }: ServicesProjectsGalleryProps) {
     const reducedMotion = useReducedMotion();
 
-    // Pastikan hanya proyek dengan thumbnail nyata yang ditampilkan di galeri
-    // untuk menghindari placeholder kosong atau kotak navigasi tanpa visual.
-    const validProjects = useMemo(
-        () => projects.filter((project) => Boolean(project.thumbnail?.trim())),
-        [projects]
-    );
-
+    // Visibilitas mengikuti status publish dari server, bukan kelengkapan
+    // thumbnail: proyek tanpa foto tetap tampil dengan panel navy.
     const hasServices = services.length > 0;
-    const hasProjects = validProjects.length > 0;
+    const hasProjects = projects.length > 0;
 
     if (!hasServices && !hasProjects) return null;
 
@@ -349,7 +389,7 @@ export function ServicesProjectsGallery({
 
                     {hasProjects && (
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-                            {validProjects.map((project) => (
+                            {projects.map((project) => (
                                 <ProjectGalleryCard key={project.id} project={project} isStatic />
                             ))}
                         </div>
@@ -372,7 +412,7 @@ export function ServicesProjectsGallery({
                     {/* Baris Bawah: Proyek (Lebih kecil, bergerak ke KANAN) */}
                     {hasProjects && (
                         <ContinuousMarqueeRow
-                            items={validProjects}
+                            items={projects}
                             direction="right"
                             speed={PROJECTS_ROW_SPEED}
                             renderItem={(project) => (
