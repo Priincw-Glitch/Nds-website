@@ -13,7 +13,7 @@ class ServiceController extends Controller
 {
     public function show(string $slug): Response
     {
-        $service = Service::published()
+        $service = Service::published()->fixed()
             ->where('slug', $slug)
             ->with([
                 'category',
@@ -23,7 +23,7 @@ class ServiceController extends Controller
             ->firstOrFail();
 
         // Layanan terkait mengikuti kategori yang sama, lalu urutan tampil admin.
-        $related = Service::published()
+        $related = Service::published()->fixed()
             ->where('id', '!=', $service->id)
             ->when(
                 $service->service_category_id,
@@ -34,7 +34,7 @@ class ServiceController extends Controller
             ->get(['id', 'name', 'slug', 'icon', 'short_description']);
 
         if ($related->count() < 3) {
-            $more = Service::published()
+            $more = Service::published()->fixed()
                 ->where('id', '!=', $service->id)
                 ->whereNotIn('id', $related->pluck('id'))
                 ->orderBy('sort_order')

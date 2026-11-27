@@ -62,7 +62,7 @@ function resolveImage(value?: string | null): string | undefined {
 function ImagePanel({ src, alt, ratio }: { src: string; alt: string; ratio: string }) {
     const [failed, setFailed] = useState(false);
     return (
-        <div className={`relative ${ratio} overflow-hidden bg-deep-navy`}>
+        <div className={`relative ${ratio} overflow-hidden rounded-xl border border-border-soft bg-deep-navy`}>
             {!failed && (
                 <img
                     src={src}
@@ -151,7 +151,7 @@ function ImageTextSection({
                         ratio="aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9]"
                     />
                     {section.payload?.caption && (
-                        <p className="mt-3 text-xs text-body-text/70">{section.payload.caption}</p>
+                        <p className="mt-3 text-xs text-body-text">{section.payload.caption}</p>
                     )}
                 </div>
             )}
@@ -315,7 +315,7 @@ function BenefitListSection({ section }: { section: ServiceSectionData }) {
                 {items.map((item, index) => (
                     <li
                         key={item.title ?? index}
-                        className="flex items-start gap-3 rounded-xl border border-border-soft bg-white p-4 text-xs text-body-dark shadow-2xs sm:text-sm"
+                        className="flex items-start gap-3 rounded-xl border border-border-soft bg-white p-4 text-sm text-body-dark shadow-2xs"
                     >
                         <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-tech-blue" />
                         <span>
@@ -384,7 +384,7 @@ function ProcessTimelineSection({ section }: { section: ServiceSectionData }) {
                         </span>
                         <div className="min-w-0 pt-1">
                             <p className="text-sm font-semibold text-body-dark">{step.title}</p>
-                            {step.description && <p className="mt-1 text-xs text-body-text sm:text-sm">{step.description}</p>}
+                            {step.description && <p className="mt-1 text-sm text-body-text">{step.description}</p>}
                         </div>
                     </div>
                 ))}
@@ -409,7 +409,7 @@ function ImageShowcaseSection({
         <div className="container-nds">
             <SectionHeadingBlock title={section.title} description={section.description} />
             <ImagePanel src={src} alt={`Galeri layanan ${serviceName}`} ratio="aspect-[4/3] sm:aspect-[16/9]" />
-            {section.payload?.caption && <p className="mt-3 text-xs text-body-text/70">{section.payload.caption}</p>}
+            {section.payload?.caption && <p className="mt-3 text-sm text-body-text">{section.payload.caption}</p>}
         </div>
     );
 }
@@ -441,7 +441,7 @@ function FaqSection({ section }: { section: ServiceSectionData }) {
 
 function CtaBannerSection({ section }: { section: ServiceSectionData }) {
     const ctaHref = section.payload?.cta_url || route("contact");
-    const ctaLabel = section.payload?.cta_text || "Jadwalkan Diskusi";
+    const ctaLabel = section.payload?.cta_text || "Konsultasi Sekarang";
     const secondaryHref = section.payload?.secondary_cta_url;
     const secondaryLabel = section.payload?.secondary_cta_text;
 

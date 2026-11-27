@@ -136,7 +136,7 @@ function Toggle({
             aria-label={label}
             onClick={onChange}
             className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors ${
-                checked ? "bg-tech-blue" : "bg-gray-300"
+                checked ? "bg-tech-blue" : "bg-border-strong"
             }`}
         >
             <span
@@ -367,7 +367,7 @@ export default function FooterSettings({ nav, serviceIds, services }: FooterProp
                                             <button
                                                 type="button"
                                                 onClick={() => toggleService(service.id)}
-                                                className="shrink-0 cursor-pointer text-[11px] font-semibold text-crimson transition-colors hover:text-red-900"
+                                                className="shrink-0 cursor-pointer text-[11px] font-semibold text-crimson transition-colors hover:text-crimson-dark"
                                                 aria-label={`Hapus ${service.name} dari footer`}
                                             >
                                                 Hapus
@@ -400,7 +400,7 @@ export default function FooterSettings({ nav, serviceIds, services }: FooterProp
                                                     type="checkbox"
                                                     checked={checked}
                                                     onChange={() => toggleService(service.id)}
-                                                    className="h-4 w-4 accent-[#2563eb]"
+                                                    className="h-4 w-4 accent-tech-blue"
                                                 />
                                                 <span className="truncate font-semibold text-navy">{service.name}</span>
                                             </label>

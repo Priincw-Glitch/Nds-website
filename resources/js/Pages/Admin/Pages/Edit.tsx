@@ -149,7 +149,7 @@ export default function PageEdit({ page }: { page: PageContent }) {
                                             type="checkbox"
                                             checked={data.remove_image}
                                             onChange={(e) => setData("remove_image", e.target.checked)}
-                                            className="h-4 w-4 rounded text-tech-blue focus:ring-tech-blue"
+                                            className="h-4 w-4 rounded text-tech-blue focus:ring-primary"
                                         />
                                         <span>Hapus gambar saat menyimpan</span>
                                     </label>
@@ -173,7 +173,7 @@ export default function PageEdit({ page }: { page: PageContent }) {
                                     type="checkbox"
                                     checked={data.is_published}
                                     onChange={(e) => setData("is_published", e.target.checked)}
-                                    className="h-4 w-4 rounded text-tech-blue focus:ring-tech-blue"
+                                    className="h-4 w-4 rounded text-tech-blue focus:ring-primary"
                                 />
                             </label>
                             <p className="mt-2 text-[11px] leading-relaxed text-body-text">

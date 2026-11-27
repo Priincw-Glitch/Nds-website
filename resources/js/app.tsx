@@ -8,6 +8,10 @@ import { ErrorBoundary, recoverFromUncaughtError } from "@/Components/ErrorBound
 
 const appName = import.meta.env.VITE_APP_NAME || "NDS";
 
+if (typeof window !== "undefined" && "scrollRestoration" in history) {
+    history.scrollRestoration = "manual";
+}
+
 createInertiaApp({
     title: (title) => (title ? `${title} | ${appName}` : appName),
     resolve: (name) =>
@@ -27,7 +31,7 @@ createInertiaApp({
         );
     },
     progress: {
-        color: "#1677d2",
+        color: "var(--color-primary, #10264A)",
         showSpinner: false,
     },
 });

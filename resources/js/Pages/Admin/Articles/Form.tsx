@@ -1,4 +1,4 @@
-﻿import { Head, Link, useForm } from "@inertiajs/react";
+import { Head, Link, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { ArrowLeft, Save, FileText, Globe } from "lucide-react";
 import AdminLayout from "@/Layouts/AdminLayout";
@@ -183,7 +183,7 @@ export default function ArticleForm({ article, categories }: Props) {
                                     type="checkbox"
                                     checked={data.is_published}
                                     onChange={(e) => setData("is_published", e.target.checked)}
-                                    className="h-4 w-4 rounded text-tech-blue focus:ring-tech-blue"
+                                    className="h-4 w-4 rounded text-tech-blue focus:ring-primary"
                                 />
                                 <span>Publikasikan artikel (dapat dibaca publik)</span>
                             </label>

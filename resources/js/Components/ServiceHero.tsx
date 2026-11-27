@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Button } from "@/Components/ui/button";
+import {
+    pageHeroBreadcrumbNavClass,
+    pageHeroDescriptionClass,
+    pageHeroSectionClass,
+    pageHeroTitleClass,
+} from "@/Components/PageHero";
 import { Spotlight } from "@/Components/ui/Spotlight";
 import type { ServiceItem } from "@/types";
 
@@ -41,23 +47,21 @@ export function ServiceHero({
     const split = layout === "split" && !imageFailed && !!backgroundImage;
 
     const actions = (
-        <div data-hero="actions" className="mt-8 flex flex-wrap gap-3.5">
-            <Button asChild variant="primaryOnDark" size="lg" className="font-bold">
+        <div data-hero="actions" className="mt-6 flex flex-wrap gap-3.5">
+            <Button asChild variant="primaryOnDark" size="lg" className="font-semibold">
                 {ctaHref && ctaHref.startsWith("/") ? (
                     <Link href={ctaHref}>
-                        <span>{ctaLabel || "Konsultasi Solusi Ini"}</span>
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        <span>{ctaLabel || "Konsultasi Layanan Ini"}</span>
                     </Link>
                 ) : (
                     // Tanpa URL khusus dari admin, CTA membawa slug layanan agar
                     // pilihan "Bidang layanan" pada formulir sudah terisi.
                     <a href={ctaHref || route("contact", { service: service.slug })}>
-                        <span>{ctaLabel || "Konsultasi Solusi Ini"}</span>
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        <span>{ctaLabel || "Konsultasi Layanan Ini"}</span>
                     </a>
                 )}
             </Button>
-            <Button asChild variant="outlineLight" size="lg">
+            <Button asChild variant="outlineLight" size="lg" className="font-semibold">
                 <a href={secondaryHref}>
                     <span>{secondaryLabel || "Lihat Cakupan & Alur"}</span>
                 </a>
@@ -66,7 +70,7 @@ export function ServiceHero({
     );
 
     return (
-        <section className="relative overflow-hidden bg-navy pt-24 pb-20 lg:pt-28 lg:pb-28">
+        <section data-page-hero className={pageHeroSectionClass}>
             {backgroundImage && !imageFailed && !split && (
                 <>
                     <img
@@ -74,53 +78,55 @@ export function ServiceHero({
                         alt=""
                         aria-hidden="true"
                         onError={() => setImageFailed(true)}
-                        className="absolute inset-0 h-full w-full object-cover object-center opacity-70"
+                        className="absolute inset-0 h-full w-full object-cover object-center"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-r from-deep-navy via-navy/85 to-navy/50" />
+                    <div aria-hidden="true" className="absolute inset-0 bg-navy/80" />
                 </>
             )}
-            <Spotlight className="-top-24 left-1/3" fill="#4da6f8" />
+            <Spotlight className="-top-24 left-1/3" />
 
-            <div className="container-nds relative z-10">
+            <div className="container-nds relative z-10 w-full">
                 <nav
                     aria-label="Navigasi Breadcrumb"
-                    className="mb-8 flex items-center gap-2 text-xs text-white/60"
+                    className={`mb-5 sm:mb-6 ${pageHeroBreadcrumbNavClass}`}
                 >
-                    <Link href={route("home")} className="transition-colors hover:text-white">
+                    <Link href={route("home")} className="transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-navy rounded-sm">
                         Beranda
                     </Link>
-                    <ChevronRight className="h-3 w-3 text-white/40" aria-hidden="true" />
+                    <ChevronRight className="h-3 w-3 text-white/50 shrink-0" aria-hidden="true" />
                     {breadcrumbHref ? (
-                        <Link href={breadcrumbHref} className="text-white/80 transition-colors hover:text-white">
+                        <Link href={breadcrumbHref} className="text-white/85 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-navy rounded-sm">
                             {categoryLabel}
                         </Link>
                     ) : (
-                        <span className="text-white/80">{categoryLabel}</span>
+                        <span className="text-white/85">{categoryLabel}</span>
                     )}
-                    <ChevronRight className="h-3 w-3 text-white/40" aria-hidden="true" />
+                    <ChevronRight className="h-3 w-3 text-white/50 shrink-0" aria-hidden="true" />
                     <span className="font-semibold text-electric-light">{service.name}</span>
                 </nav>
 
                 <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
                     <div>
-                        <h1 data-hero="title" className="heading-1 text-white! opacity-0 tracking-tight">
-                            {service.name}
+                        <h1 data-hero="title" className={`${pageHeroTitleClass} opacity-0`}>
+                            {service.hero_title || service.name}
                         </h1>
                         {split && (
                             <>
-                                <p
-                                    data-hero="desc"
-                                    className="mt-6 max-w-md text-base leading-relaxed text-white/80 opacity-0 sm:text-lg"
-                                >
-                                    {description}
-                                </p>
+                                {description && (
+                                    <p
+                                        data-hero="desc"
+                                        className={`${pageHeroDescriptionClass} mt-6 max-w-md opacity-0`}
+                                    >
+                                        {description}
+                                    </p>
+                                )}
                                 {actions}
                             </>
                         )}
                     </div>
 
                     {split && backgroundImage && (
-                        <div className="relative hidden aspect-[4/3] overflow-hidden rounded-xl border border-white/10 lg:block">
+                        <div className="relative hidden aspect-[4/3] overflow-hidden rounded-xl border border-white/15 lg:block">
                             <img
                                 src={backgroundImage}
                                 alt={`Ilustrasi layanan ${service.name}`}
@@ -132,9 +138,11 @@ export function ServiceHero({
 
                     {!split && (
                         <div>
-                            <p data-hero="desc" className="max-w-md text-base leading-relaxed text-white/80 opacity-0 sm:text-lg">
-                                {description}
-                            </p>
+                            {description && (
+                                <p data-hero="desc" className={`${pageHeroDescriptionClass} max-w-md opacity-0`}>
+                                    {description}
+                                </p>
+                            )}
                             {actions}
                         </div>
                     )}

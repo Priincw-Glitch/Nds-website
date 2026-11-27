@@ -1,4 +1,4 @@
-﻿import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { storageUrl } from "@/utils/assets";
 import { useState } from "react";
@@ -18,19 +18,13 @@ import {
 import AdminLayout from "@/Layouts/AdminLayout";
 import { Pagination } from "@/Components/admin/Pagination";
 import { DeleteButton } from "@/Components/admin/DeleteButton";
+import { PromoCategoryModal } from "@/Components/admin/PromoCategoryModal";
 import { formatRupiah, formatDate } from "@/Components/PromoCard";
-import type { Paginated, PromoItem } from "@/types";
-
-interface PromoCategoryRef {
-    id: number;
-    name: string;
-    slug: string;
-    promos_count?: number;
-}
+import type { Paginated, PromoItem, PromoCategoryItem } from "@/types";
 
 interface Props {
     promos: Paginated<PromoItem>;
-    categories: PromoCategoryRef[];
+    categories: PromoCategoryItem[];
     stats: {
         total: number;
         active: number;
@@ -51,6 +45,7 @@ export default function PromosIndex({ promos, categories, stats, filters }: Prop
     const [categoryFilter, setCategoryFilter] = useState(filters.category || "");
     const [duplicatingId, setDuplicatingId] = useState<number | null>(null);
     const [duplicateTarget, setDuplicateTarget] = useState<PromoItem | null>(null);
+    const [showCategoryModal, setShowCategoryModal] = useState(false);
 
     const applyFilters = (newParams?: Partial<typeof filters>) => {
         const params: Record<string, string | undefined> = {
@@ -91,6 +86,12 @@ export default function PromosIndex({ promos, categories, stats, filters }: Prop
         setDuplicateTarget(promo);
     };
 
+    const handleToggleHome = (promo: PromoItem) => {
+        router.post(route("admin.promos.toggle-home", promo.id), {}, {
+            preserveScroll: true,
+        });
+    };
+
     const confirmDuplicate = () => {
         if (!duplicateTarget) return;
         setDuplicatingId(duplicateTarget.id);
@@ -113,13 +114,21 @@ export default function PromosIndex({ promos, categories, stats, filters }: Prop
                     <h1 className="text-xl font-bold text-navy sm:text-2xl">Kelola Promo</h1>
                     <p className="text-xs text-body-text">Daftar promo dan penawaran aktif.</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
+                    <button
+                        type="button"
+                        onClick={() => setShowCategoryModal(true)}
+                        className="btn-secondary inline-flex items-center gap-1.5 py-2! text-xs font-semibold cursor-pointer"
+                    >
+                        <Tag className="h-3.5 w-3.5 text-navy" />
+                        <span>Kategori Promo</span>
+                    </button>
                     <Link
                         href={route("admin.promos.create")}
                         className="btn-primary inline-flex items-center gap-1.5 py-2! text-xs font-semibold"
                     >
                         <Plus className="h-3.5 w-3.5" />
-                        <span>Tambah Promo</span>
+                        <span>+ Buat Promo</span>
                     </Link>
                 </div>
             </div>
@@ -223,7 +232,7 @@ export default function PromosIndex({ promos, categories, stats, filters }: Prop
             <div className="mt-5 rounded-2xl border border-border-soft bg-white p-3.5 shadow-subtle">
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <form onSubmit={handleSearchSubmit} className="relative flex-1">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-body-text/60" />
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate" />
                         <input
                             type="search"
                             value={q}
@@ -401,9 +410,13 @@ export default function PromosIndex({ promos, categories, stats, filters }: Prop
                                                                     Unggulan
                                                                 </span>
                                                             )}
-                                                            {p.show_on_home && (
-                                                                <span className="rounded bg-tech-blue/10 px-1 py-0.5 text-[9px] font-semibold text-tech-blue">
-                                                                    Beranda
+                                                            {p.show_on_home ? (
+                                                                <span className="rounded border border-tech-blue/20 bg-tech-blue/10 px-1.5 py-0.5 text-[9px] font-semibold text-tech-blue" title="Ditampilkan di Beranda & Katalog">
+                                                                    Beranda + Katalog
+                                                                </span>
+                                                            ) : (
+                                                                <span className="rounded border border-border-soft bg-light-gray px-1.5 py-0.5 text-[9px] font-medium text-slate" title="Hanya ditampilkan di Katalog Promo">
+                                                                    Hanya Katalog
                                                                 </span>
                                                             )}
                                                         </div>
@@ -414,7 +427,7 @@ export default function PromosIndex({ promos, categories, stats, filters }: Prop
 
                                             {/* Category */}
                                             <td className="px-4 py-3 text-navy">
-                                                {p.category ? p.category.name : <span className="text-body-text/50">-</span>}
+                                                {p.category ? p.category.name : <span className="text-slate">-</span>}
                                             </td>
 
                                             {/* Discount */}
@@ -450,7 +463,7 @@ export default function PromosIndex({ promos, categories, stats, filters }: Prop
                                                             : status === "scheduled"
                                                             ? "bg-tech-blue/10 text-tech-blue"
                                                             : status === "expired"
-                                                            ? "bg-danger/10 text-danger"
+                                                            ? "bg-danger-bg text-danger-fg"
                                                             : "bg-light-gray text-body-text"
                                                     }`}
                                                 >
@@ -478,6 +491,26 @@ export default function PromosIndex({ promos, categories, stats, filters }: Prop
                                             {/* Action Buttons */}
                                             <td className="px-4 py-3 text-right">
                                                 <div className="flex items-center justify-end gap-1.5">
+                                                    {p.show_on_home ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleToggleHome(p)}
+                                                            className="inline-flex items-center gap-1 rounded border border-border-soft px-2 py-1 text-xs font-medium text-body-text transition-colors hover:border-danger-border hover:bg-danger-bg hover:text-danger-fg"
+                                                            title="Hapus dari Beranda (promo tetap aktif di halaman katalog Promo)"
+                                                        >
+                                                            <span>Hapus dari Beranda</span>
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleToggleHome(p)}
+                                                            className="inline-flex items-center gap-1 rounded border border-border-soft px-2 py-1 text-xs font-medium text-navy transition-colors hover:border-tech-blue/40 hover:bg-electric-light hover:text-primary"
+                                                            title="Tampilkan promo ini di section Promo Beranda"
+                                                        >
+                                                            <span>Tampil di Beranda</span>
+                                                        </button>
+                                                    )}
+
                                                     <Link
                                                         href={route("admin.promos.edit", p.id)}
                                                         className="inline-flex items-center gap-1 rounded border border-border-soft px-2 py-1 text-navy hover:bg-navy/5"
@@ -540,6 +573,13 @@ export default function PromosIndex({ promos, categories, stats, filters }: Prop
                     </div>
                 </div>
             )}
+
+            {/* MODAL KELOLA KATEGORI PROMO */}
+            <PromoCategoryModal
+                isOpen={showCategoryModal}
+                onClose={() => setShowCategoryModal(false)}
+                categories={categories}
+            />
         </AdminLayout>
     );
 }

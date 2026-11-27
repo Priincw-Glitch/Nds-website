@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ArticleAdminController;
 use App\Http\Controllers\Admin\ArticleCategoryAdminController;
 use App\Http\Controllers\Admin\CoverageAdminController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Admin\MessageAdminController;
 use App\Http\Controllers\Admin\PageAdminController;
 use App\Http\Controllers\Admin\ProfileAdminController;
 use App\Http\Controllers\Admin\PromoAdminController;
+use App\Http\Controllers\Admin\PromoCategoryAdminController;
 use App\Http\Controllers\Admin\ProjectAdminController;
 use App\Http\Controllers\Admin\ServiceAdminController;
 use App\Http\Controllers\Admin\SettingAdminController;
@@ -24,6 +26,7 @@ use App\Http\Controllers\Customer\CustomerNotificationController;
 use App\Http\Controllers\Customer\CustomerProfileController;
 use App\Http\Controllers\Customer\CustomerPromoController;
 use App\Http\Controllers\Customer\CustomerServiceController;
+use App\Http\Controllers\Customer\SessionController as CustomerSessionController;
 use App\Http\Controllers\Customer\SupportTicketController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PasswordResetController;
@@ -94,20 +97,26 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // (service_sections, hero, FAQ) dikelola developer lewat preset.
         // Layanan baru tidak lagi dibuat dari Admin: hanya edit data yang ada.
         Route::resource('services', ServiceAdminController::class)->parameters(['services' => 'service'])
-            ->only(['index', 'edit', 'update', 'destroy']);
+            ->only(['index', 'edit', 'update']);
         // Referensi wilayah Indonesia untuk dropdown bersambung Cakupan Wilayah.
         Route::get('coverages/regions/provinces', [CoverageAdminController::class, 'provinces'])->name('coverages.regions.provinces');
         Route::get('coverages/regions/regencies/{provinceCode}', [CoverageAdminController::class, 'regencies'])
             ->name('coverages.regions.regencies')->whereNumber('provinceCode')->where('provinceCode', '[0-9]{2}');
         Route::get('coverages/regions/districts/{regencyCode}', [CoverageAdminController::class, 'districts'])
             ->name('coverages.regions.districts')->where('regencyCode', '[0-9]{4}');
+        Route::get('coverages/regions/villages/{districtCode}', [CoverageAdminController::class, 'villages'])
+            ->name('coverages.regions.villages')->where('districtCode', '[0-9]{6}');
 
         Route::resource('coverages', CoverageAdminController::class)
             ->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['coverages' => 'coverage']);
 
         Route::post('promos/{promo}/duplicate', [PromoAdminController::class, 'duplicate'])->name('promos.duplicate');
+        Route::post('promos/{promo}/toggle-home', [PromoAdminController::class, 'toggleHome'])->name('promos.toggle-home');
         Route::resource('promos', PromoAdminController::class)->parameters(['promos' => 'promo'])->except(['show']);
+        Route::resource('promo-categories', PromoCategoryAdminController::class)
+            ->only(['store', 'update', 'destroy'])
+            ->parameters(['promo-categories' => 'category']);
 
         // Portofolio proyek: tayang di beranda (ProjectsSection), tanpa halaman
         // publik terpisah sehingga show tidak disediakan.
@@ -168,6 +177,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('profile', [ProfileAdminController::class, 'edit'])->name('profile.edit');
         Route::put('profile', [ProfileAdminController::class, 'update'])->name('profile.update');
 
+        // Riwayat aktivitas login dan keamanan akun; hanya untuk Admin.
+        Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+
         // Customer Management
         Route::prefix('customers')->name('customers.')->group(function () {
             Route::get('/', [CustomerManagementController::class, 'index'])->name('index');
@@ -182,6 +194,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('{customer}/password-link', [CustomerManagementController::class, 'sendPasswordLink'])
                 ->middleware('throttle:6,1')
                 ->name('password-link');
+            Route::post('{customer}/reset-password', [CustomerManagementController::class, 'resetPassword'])
+                ->name('reset-password');
+            Route::delete('{customer}/sessions/{session}', [CustomerManagementController::class, 'destroySession'])
+                ->name('sessions.destroy');
         });
 
         // Customer Service Management
@@ -217,6 +233,10 @@ Route::prefix('customer')->name('customer.')->group(function () {
         Route::put('profile', [CustomerProfileController::class, 'update'])->name('profile.update');
         Route::post('profile/avatar', [CustomerProfileController::class, 'updateAvatar'])->name('profile.avatar');
         Route::put('profile/password', [CustomerProfileController::class, 'updatePassword'])->name('profile.password');
+
+        // Perangkat dan sesi milik customer sendiri.
+        Route::get('sessions', [CustomerSessionController::class, 'index'])->name('sessions.index');
+        Route::delete('sessions/{session}', [CustomerSessionController::class, 'destroy'])->name('sessions.destroy');
 
         // Support Chat
         Route::get('support', [SupportTicketController::class, 'index'])->name('support.index');

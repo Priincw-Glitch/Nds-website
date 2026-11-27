@@ -21,7 +21,7 @@ class ContactController extends Controller
         $slug = $request->query('service');
 
         $selectedService = is_string($slug) && $slug !== ''
-            ? Service::published()->where('slug', $slug)->value('name')
+            ? Service::published()->fixed()->where('slug', $slug)->value('name')
             : null;
 
         return Inertia::render('Contact', [

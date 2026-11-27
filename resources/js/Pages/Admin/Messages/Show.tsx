@@ -1,4 +1,4 @@
-﻿import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { ArrowLeft, Mail, Phone, CalendarDays, CheckCircle, Clock, MessageSquare, AlertCircle } from "lucide-react";
 import AdminLayout from "@/Layouts/AdminLayout";
@@ -117,7 +117,7 @@ export default function MessageShow({ message }: { message: ContactMessageItem }
                             <div>
                                 <dt className="text-body-text font-medium">Waktu Dikirim</dt>
                                 <dd className="mt-0.5 flex items-center gap-1.5 font-medium text-navy">
-                                    <CalendarDays className="h-3.5 w-3.5 text-body-text/60" />
+                                    <CalendarDays className="h-3.5 w-3.5 text-slate" />
                                     <span>{new Date(message.created_at).toLocaleString("id-ID")}</span>
                                 </dd>
                             </div>

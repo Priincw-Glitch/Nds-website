@@ -11,7 +11,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -29,7 +28,7 @@ class ServiceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = Service::with('category');
+        $query = Service::fixed()->with('category');
 
         if ($request->filled('q')) {
             $q = trim($request->input('q'));
@@ -56,75 +55,17 @@ class ServiceController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'service_category_id' => ['nullable', 'integer', 'exists:service_categories,id'],
-            'short_description' => ['nullable', 'string', 'max:1000'],
-            'icon' => ['nullable', 'string', 'max:255'],
-            'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'hero_background_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-            'remove_hero_background' => ['nullable', 'boolean'],
-            'is_published' => ['nullable', 'boolean'],
-            'is_featured' => ['nullable', 'boolean'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-        ]);
-
-        $data = $this->guardHeroFields($request, $data);
-
-        $data['slug'] = $this->uniqueSlug($data['name']);
-        $data['is_published'] = $request->boolean('is_published');
-        $data['is_featured'] = $request->boolean('is_featured');
-        $data['sort_order'] = $data['sort_order'] ?? 0;
-
-        if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('services', 'public');
-        }
-
-        $newHeroPath = null;
-
-        if ($request->hasFile('hero_background_image')) {
-            $newHeroPath = $request->file('hero_background_image')->store('services-bg', 'public');
-
-            if (! $newHeroPath) {
-                return response()->json([
-                    'message' => self::HERO_UPLOAD_FAILED,
-                    'errors' => ['hero_background_image' => [self::HERO_UPLOAD_FAILED]],
-                ], 500);
-            }
-
-            $data['hero_background_image'] = $newHeroPath;
-        }
-
-        try {
-            $service = Service::create($data);
-        } catch (Throwable $e) {
-            if ($newHeroPath) {
-                Storage::disk('public')->delete($newHeroPath);
-            }
-            report($e);
-
-            return response()->json(['message' => self::SAVE_FAILED], 500);
-        }
-
-        Cache::forget('home_data');
-
-        ActivityLog::log('service_created', "Admin created service via mobile: {$service->name}", $service);
-
-        return response()->json([
-            'message' => 'Layanan berhasil ditambahkan.',
-            'data' => new ServiceResource($service->load('category')),
-        ], 201);
-    }
-
     public function show(Service $service): JsonResponse
     {
+        $this->ensureFixedService($service);
+
         return response()->json(['data' => new ServiceResource($service->load(['category', 'sections']))]);
     }
 
     public function update(Request $request, Service $service): JsonResponse
     {
+        $this->ensureFixedService($service);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'service_category_id' => ['nullable', 'integer', 'exists:service_categories,id'],
@@ -199,43 +140,9 @@ class ServiceController extends Controller
         ]);
     }
 
-    public function destroy(Service $service): JsonResponse
+    private function ensureFixedService(Service $service): void
     {
-        // Relasi layanan pelanggan memakai cascade di database: menghapus layanan
-        // akan ikut menghapus data langganan pelanggan. Tolak sebelum terjadi.
-        if ($service->customerServices()->exists() || $service->customerRegistrations()->exists()) {
-            return response()->json([
-                'message' => 'Layanan ini masih terhubung dengan data layanan pelanggan atau pendaftaran. Lepaskan relasinya terlebih dahulu sebelum menghapus.',
-            ], 422);
-        }
-
-        $imagePath = $service->image;
-        $heroPath = $service->hero_background_image;
-
-        try {
-            DB::transaction(function () use ($service) {
-                ActivityLog::log('service_deleted', "Admin deleted service via mobile: {$service->name}", $service);
-                $service->delete();
-            });
-        } catch (Throwable $e) {
-            report($e);
-
-            return response()->json([
-                'message' => 'Layanan gagal dihapus. Gambar layanan masih tersimpan; silakan coba lagi.',
-            ], 500);
-        }
-
-        // File hanya dihapus setelah record benar-benar hilang dari database.
-        if ($imagePath) {
-            Storage::disk('public')->delete($imagePath);
-        }
-        if ($heroPath) {
-            Storage::disk('public')->delete($heroPath);
-        }
-
-        Cache::forget('home_data');
-
-        return response()->json(['message' => 'Layanan berhasil dihapus.']);
+        abort_unless($service->isFixed(), 404);
     }
 
     /**
@@ -253,19 +160,5 @@ class ServiceController extends Controller
         }
 
         return $data;
-    }
-
-    private function uniqueSlug(string $name): string
-    {
-        $base = Str::slug($name) ?: 'layanan';
-        $slug = $base;
-        $suffix = 2;
-
-        while (Service::where('slug', $slug)->exists()) {
-            $slug = "{$base}-{$suffix}";
-            $suffix++;
-        }
-
-        return $slug;
     }
 }

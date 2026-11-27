@@ -45,15 +45,15 @@ export default function Register({ services }: Props) {
                     </div>
 
                     {/* Card */}
-                    <div className="bg-white rounded-2xl shadow-card p-8">
+                    <div className="bg-white rounded-2xl shadow-default p-8">
                         {/* Errors */}
                         {Object.keys(errors).length > 0 && (
-                            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex gap-3">
-                                <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+                            <div className="mb-6 p-4 bg-danger-bg border border-danger-border rounded-lg flex gap-3">
+                                <AlertCircle className="w-5 h-5 text-danger-fg flex-shrink-0 mt-0.5" />
                                 <div className="flex-1">
-                                    <p className="font-semibold text-red-700 text-sm mb-1">Terdapat kesalahan:</p>
+                                    <p className="font-semibold text-danger-fg text-sm mb-1">Terdapat kesalahan:</p>
                                     {Object.entries(errors).map(([key, message]) => (
-                                        <p key={key} className="text-sm text-red-600">• {message}</p>
+                                        <p key={key} className="text-sm text-danger-fg">• {message}</p>
                                     ))}
                                 </div>
                             </div>
@@ -67,15 +67,15 @@ export default function Register({ services }: Props) {
                                     {/* Name */}
                                     <div>
                                         <label className="block text-sm font-semibold text-navy mb-2">
-                                            Nama Lengkap <span className="text-red-500">*</span>
+                                            Nama Lengkap <span className="text-danger-fg">*</span>
                                         </label>
                                         <div className="relative">
-                                            <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-body-text/50" />
+                                            <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate" />
                                             <input
                                                 type="text"
                                                 value={data.name}
                                                 onChange={(e) => setData('name', e.target.value)}
-                                                className="w-full pl-10 pr-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-tech-blue"
+                                                className="w-full pl-10 pr-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                                                 required
                                             />
                                         </div>
@@ -85,30 +85,30 @@ export default function Register({ services }: Props) {
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <label className="block text-sm font-semibold text-navy mb-2">
-                                                Email <span className="text-red-500">*</span>
+                                                Email <span className="text-danger-fg">*</span>
                                             </label>
                                             <div className="relative">
-                                                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-body-text/50" />
+                                                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate" />
                                                 <input
                                                     type="email"
                                                     value={data.email}
                                                     onChange={(e) => setData('email', e.target.value)}
-                                                    className="w-full pl-10 pr-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-tech-blue"
+                                                    className="w-full pl-10 pr-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                                                     required
                                                 />
                                             </div>
                                         </div>
                                         <div>
                                             <label className="block text-sm font-semibold text-navy mb-2">
-                                                No. Telepon <span className="text-red-500">*</span>
+                                                No. Telepon <span className="text-danger-fg">*</span>
                                             </label>
                                             <div className="relative">
-                                                <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-body-text/50" />
+                                                <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate" />
                                                 <input
                                                     type="tel"
                                                     value={data.phone}
                                                     onChange={(e) => setData('phone', e.target.value)}
-                                                    className="w-full pl-10 pr-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-tech-blue"
+                                                    className="w-full pl-10 pr-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                                                     required
                                                 />
                                             </div>
@@ -124,13 +124,13 @@ export default function Register({ services }: Props) {
                                     {/* Address */}
                                     <div>
                                         <label className="block text-sm font-semibold text-navy mb-2">
-                                            Alamat Lengkap <span className="text-red-500">*</span>
+                                            Alamat Lengkap <span className="text-danger-fg">*</span>
                                         </label>
                                         <textarea
                                             value={data.address}
                                             onChange={(e) => setData('address', e.target.value)}
                                             rows={3}
-                                            className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-tech-blue resize-none"
+                                            className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-primary resize-none"
                                             required
                                         />
                                     </div>
@@ -139,25 +139,25 @@ export default function Register({ services }: Props) {
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                         <div>
                                             <label className="block text-sm font-semibold text-navy mb-2">
-                                                Kota/Kabupaten <span className="text-red-500">*</span>
+                                                Kota/Kabupaten <span className="text-danger-fg">*</span>
                                             </label>
                                             <input
                                                 type="text"
                                                 value={data.city}
                                                 onChange={(e) => setData('city', e.target.value)}
-                                                className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-tech-blue"
+                                                className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                                                 required
                                             />
                                         </div>
                                         <div>
                                             <label className="block text-sm font-semibold text-navy mb-2">
-                                                Provinsi <span className="text-red-500">*</span>
+                                                Provinsi <span className="text-danger-fg">*</span>
                                             </label>
                                             <input
                                                 type="text"
                                                 value={data.province}
                                                 onChange={(e) => setData('province', e.target.value)}
-                                                className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-tech-blue"
+                                                className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                                                 required
                                             />
                                         </div>
@@ -169,7 +169,7 @@ export default function Register({ services }: Props) {
                                                 type="text"
                                                 value={data.postal_code}
                                                 onChange={(e) => setData('postal_code', e.target.value)}
-                                                className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-tech-blue"
+                                                className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                                             />
                                         </div>
                                     </div>
@@ -183,12 +183,12 @@ export default function Register({ services }: Props) {
                                     {/* Service Selection */}
                                     <div>
                                         <label className="block text-sm font-semibold text-navy mb-2">
-                                            Pilih Layanan <span className="text-red-500">*</span>
+                                            Pilih Layanan <span className="text-danger-fg">*</span>
                                         </label>
                                         <select
                                             value={data.service_id}
                                             onChange={(e) => setData('service_id', e.target.value)}
-                                            className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-tech-blue"
+                                            className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                                             required
                                         >
                                             <option value="">-- Pilih Layanan --</option>
@@ -210,7 +210,7 @@ export default function Register({ services }: Props) {
                                             onChange={(e) => setData('service_details', e.target.value)}
                                             rows={3}
                                             placeholder="Jelaskan kebutuhan Anda secara detail..."
-                                            className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-tech-blue resize-none"
+                                            className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-primary resize-none"
                                         />
                                     </div>
 
@@ -224,7 +224,7 @@ export default function Register({ services }: Props) {
                                             onChange={(e) => setData('notes', e.target.value)}
                                             rows={2}
                                             placeholder="Catatan atau informasi tambahan..."
-                                            className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-tech-blue resize-none"
+                                            className="w-full px-4 py-2.5 border border-border-soft rounded-lg focus:outline-none focus:ring-2 focus:ring-primary resize-none"
                                         />
                                     </div>
                                 </div>

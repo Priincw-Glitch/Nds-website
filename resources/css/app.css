@@ -2,71 +2,108 @@
 
 @theme {
     /*
-     * Design System Warna NDS (Nusantara Digital Solution):
-     * - Navy (navy)        : #10264A - warna utama untuk heading dan aksen utama
-     * - Deep Navy (deep-navy) : #0B1730 - warna gelap untuk overlay
-     * - Electric Blue (electric-blue) : #2563EB - warna aksen tekstil
-     * - Light Blue (light-blue) : #EAF1FF - warna belakang ringan
-     * - White: #FFFFFF
-     * - Off White: #F6F8FC
-     *
-     * Warna lama yang diganti:
-     * - primary / navy (lama #0b1f44) -> sekarang #10264A
-     * - tech-blue -> electric-blue (#2563EB)
+     * Sumber kebenaran tema NDS — White Corporate Minimalist + Navy Interaction.
+     * Navy dipakai untuk identitas dan interaksi utama. Electric Blue
+     * (`tech-blue`) hanya aksen teknologi sekunder; crimson hanya aksen
+     * komersial. Warna status berdiri sendiri dan tidak mengikuti brand.
      */
-    --color-primary: #0B1730;
-    --color-primary-hover: #0B1730;
+
+    /* 1. Brand */
+    --color-white: #FFFFFF;
     --color-navy: #10264A;
-    --color-navy-dark: #0B1730;
     --color-deep-navy: #0B1730;
-    --color-secondary: #2563EB;
-    --color-secondary-hover: #1D4ED8;
+    --color-crimson: #E52532;
+    --color-crimson-dark: #C41E29;
+    --color-crimson-tint: #FDECEE;
+
+    /* 2. Text */
+    --color-body-dark: #0F172A;
+    --color-body-text: #475569;
+    --color-slate: #64748B;
+
+    /* 3. Surface */
+    --color-light-gray: #F5F7FA;
+    --color-electric-light: #EAF1FF;
+    --color-surface-muted: #F1F5F9;
+    --color-row-hover: #F8FAFD;
+
+    /* 4. Border */
+    --color-border-soft: #E2E8F0;
+    --color-border-strong: #CBD5E1;
+
+    /* 5. Interactive */
+    --color-primary: #10264A;
+    --color-primary-hover: #0B1730;
+    --color-primary-active: #07132A;
+    --color-focus-ring: #10264A;
+    --color-focus-ring-on-dark: #EAF1FF;
     --color-tech-blue: #2563EB;
     --color-tech-blue-hover: #1D4ED8;
-    --color-electric-blue: #2563EB;
-    --color-electric-blue-hover: #1D4ED8;
-    --color-electric-light: #EAF1FF;
-    --color-accent: #e52532;
-    --color-accent-hover: #c41e29;
-    --color-crimson: #e52532;
-    --color-crimson-dark: #c41e29;
-    --color-light-gray: #f6f8fc;
-    --color-light-blue: #EAF1FF;
-    --color-surface-secondary: #EAF1FF;
-    --color-surface-muted: #f1f5f9;
-    --color-body-text: #475569;
-    --color-body-dark: #0f172a;
-    --color-border-soft: #e2e8f0;
-    --color-border-strong: #cbd5e1;
-    --color-success: #10b981;
-    --color-warning: #f59e0b;
-    --color-danger: #ef4444;
-    --color-danger-dark: #b91c1c;
+    --color-disabled-bg: #E2E8F0;
+    --color-disabled-fg: #64748B;
+    --opacity-disabled: 0.55;
 
+    /* Cahaya dekoratif di atas surface gelap, bukan warna teks/brand. */
+    --color-spotlight-glow: #4DA6F8;
+
+    /* 6. Semantic — foreground/background/border pasangan yang lulus AA */
+    --color-success: #10B981;
+    --color-success-fg: #047857;
+    --color-success-bg: #ECFDF5;
+    --color-success-border: #A7F3D0;
+    --color-warning: #F59E0B;
+    --color-warning-fg: #92400E;
+    --color-warning-bg: #FFFBEB;
+    --color-warning-border: #FDE68A;
+    --color-danger: #EF4444;
+    --color-danger-fg: #991B1B;
+    --color-danger-bg: #FEF2F2;
+    --color-danger-border: #FECACA;
+    --color-info: #2563EB;
+    --color-info-fg: #1D4ED8;
+    --color-info-bg: #EFF6FF;
+    --color-info-border: #BFDBFE;
+    --color-pending: #6366F1;
+    --color-pending-fg: #4338CA;
+    --color-pending-bg: #EEF2FF;
+    --color-pending-border: #C7D2FE;
+    --color-neutral-fg: #475569;
+    --color-neutral-bg: #F1F5F9;
+    --color-neutral-border: #E2E8F0;
+
+    /* 7. Shadow */
+    --shadow-subtle: 0 1px 3px 0 rgba(16, 38, 74, 0.05);
+    --shadow-default: 0 4px 20px -2px rgba(16, 38, 74, 0.07);
+    --shadow-elevated: 0 16px 36px -6px rgba(16, 38, 74, 0.12);
+    --shadow-modal: 0 30px 80px -32px rgba(16, 38, 74, 0.35);
+    --shadow-glow: 0 0 12px rgba(37, 99, 235, 0.55);
+
+    /* 8. Typography */
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --text-caption: 0.75rem;
+    --text-caption--line-height: 1rem;
+    --text-label: 0.875rem;
+    --text-label--line-height: 1.25rem;
+    --leading-body: 1.7;
+    --tracking-heading: -0.02em;
 
-    --shadow-subtle: 0 1px 3px 0 rgba(11, 31, 68, 0.04);
-    --shadow-card: 0 4px 20px -2px rgba(11, 31, 68, 0.06);
-    --shadow-card-hover: 0 16px 36px -6px rgba(11, 31, 68, 0.12);
-    --shadow-dropdown: 0 20px 48px -8px rgba(11, 31, 68, 0.16);
+    /* Motion */
+    --animate-spotlight: nds-spotlight 6s ease-in-out infinite;
 }
 
 @layer base {
     :root {
-        --color-bg: #ffffff;
-        --color-surface: #ffffff;
-
         /* Lapisan UI publik: konten 0-10, navbar fixed 50, lalu popover yang
            dirender lewat portal di 60. Dropdown memakai token ini, bukan
            angka z-index yang ditebak di tiap komponen. */
         --layer-dropdown: 60;
     }
 
-    /* Kontrol native (checkbox/radio) mengikuti aksen Electric Blue,
-        bukan warna default sistem operasi. */
+    /* Kontrol native mengikuti warna interaksi utama, bukan aksen sekunder
+       atau warna default sistem operasi. */
     input[type="checkbox"],
     input[type="radio"] {
-        accent-color: var(--color-tech-blue);
+        accent-color: var(--color-primary);
     }
 
     html {
@@ -97,7 +134,7 @@
 
     body {
         color: var(--color-body-text);
-        background-color: #ffffff;
+        background-color: var(--color-white);
         overflow-x: hidden;
         min-height: 100vh;
         margin: 0;
@@ -106,7 +143,7 @@
 
     ::selection {
         background-color: var(--color-navy);
-        color: #ffffff;
+        color: var(--color-white);
     }
 }
 
@@ -132,6 +169,11 @@
     @media (min-width: 1280px) {
         padding-inline: 2.5rem;
     }
+}
+
+@utility touch-target {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
 }
 
 @utility heading-1 {
@@ -179,7 +221,7 @@
     font-weight: 800;
     line-height: 1.1;
     letter-spacing: -0.02em;
-    color: #ffffff;
+    color: var(--color-white);
 }
 
 @utility heading-4 {
@@ -218,16 +260,15 @@
 
 .btn:disabled,
 .btn[disabled] {
-    opacity: 0.55;
+    opacity: var(--opacity-disabled);
     cursor: not-allowed;
     pointer-events: none;
 }
 
 /*
- * Hover bahasa visual (satu keluarga): primary/CTA solid tech-blue dengan
- * hover selangkah lebih dalam (varian hover token yang sudah ada); tombol
- * outlined/ghost transparan tetap warna halaman, hover-nya tint electric;
- * danger tetap ghost merah sebagai penanda tindakan berbahaya.
+ * Satu keluarga interaksi: navy di semua CTA utama, deep navy saat hover,
+ * navy lebih gelap saat active. Electric blue tidak dipakai sebagai tombol
+ * utama; outlined/ghost memakai navy tint, danger memakai token status.
  */
 .btn-primary {
     display: inline-flex;
@@ -239,19 +280,20 @@
     font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.25rem;
-    background-color: var(--color-tech-blue);
-    color: #ffffff;
+    background-color: var(--color-primary);
+    color: var(--color-white);
     border: 1px solid transparent;
     transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.15s ease;
     cursor: pointer;
 }
 
 .btn-primary:hover {
-    background-color: var(--color-tech-blue-hover);
+    background-color: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
 }
 
 .btn-primary:active {
-    background-color: var(--color-tech-blue-hover);
+    background-color: var(--color-primary-active);
     transform: scale(0.98);
 }
 
@@ -266,20 +308,20 @@
     font-weight: 600;
     line-height: 1.25rem;
     border: 1px solid var(--color-border-soft);
-    background-color: #ffffff;
+    background-color: var(--color-white);
     color: var(--color-navy);
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+    box-shadow: var(--shadow-subtle);
     transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.15s ease;
     cursor: pointer;
 }
 
 .btn-secondary:hover {
     border-color: var(--color-border-strong);
-    background-color: rgba(22, 119, 210, 0.06);
+    background-color: var(--color-electric-light);
 }
 
 .btn-secondary:active {
-    background-color: rgba(22, 119, 210, 0.12);
+    background-color: var(--color-border-soft);
     transform: scale(0.98);
 }
 
@@ -293,22 +335,21 @@
     font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.25rem;
-    background-color: var(--color-navy);
-    color: #ffffff;
+    background-color: var(--color-primary);
+    color: var(--color-white);
     border: 1px solid transparent;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), backdrop-filter 0.2s ease, transform 0.15s ease;
+    box-shadow: var(--shadow-subtle);
+    transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.15s ease;
     cursor: pointer;
 }
 
 .btn-navy:hover {
-    background-color: rgba(11, 31, 68, 0.85);
-    border-color: rgba(11, 31, 68, 0.4);
-    backdrop-filter: blur(6px);
+    background-color: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
 }
 
 .btn-navy:active {
-    background-color: rgba(11, 31, 68, 0.92);
+    background-color: var(--color-primary-active);
     transform: scale(0.98);
 }
 
@@ -322,22 +363,21 @@
     font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.25rem;
-    border: 1px solid rgba(255, 255, 255, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.32);
     background-color: rgba(255, 255, 255, 0.05);
-    color: #ffffff;
-    backdrop-filter: blur(4px);
+    color: var(--color-white);
     transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.15s ease;
     cursor: pointer;
 }
 
 .btn-outline-light:hover {
-    border-color: rgba(77, 166, 248, 0.5);
-    color: #ffffff;
-    background-color: rgba(77, 166, 248, 0.14);
+    border-color: rgba(255, 255, 255, 0.6);
+    color: var(--color-white);
+    background-color: rgba(255, 255, 255, 0.12);
 }
 
 .btn-outline-light:active {
-    background-color: rgba(77, 166, 248, 0.2);
+    background-color: rgba(255, 255, 255, 0.18);
     transform: scale(0.98);
 }
 
@@ -357,12 +397,12 @@
 }
 
 .btn-ghost:hover {
-    background-color: rgba(22, 119, 210, 0.07);
-    color: var(--color-tech-blue-hover);
+    background-color: var(--color-electric-light);
+    color: var(--color-primary);
 }
 
 .btn-ghost:active {
-    background-color: rgba(22, 119, 210, 0.12);
+    background-color: var(--color-border-soft);
     transform: scale(0.98);
 }
 
@@ -377,19 +417,19 @@
     font-weight: 600;
     line-height: 1.25rem;
     background-color: transparent;
-    color: var(--color-danger-dark);
-    border: 1px solid var(--color-danger);
-    transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), backdrop-filter 0.2s ease, transform 0.15s ease;
+    color: var(--color-danger-fg);
+    border: 1px solid var(--color-danger-border);
+    transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.15s ease;
     cursor: pointer;
 }
 
 .btn-danger:hover {
-    background-color: rgba(239, 68, 68, 0.12);
-    backdrop-filter: blur(10px);
+    background-color: var(--color-danger-bg);
+    border-color: var(--color-danger-fg);
 }
 
 .btn-danger:active {
-    background-color: rgba(239, 68, 68, 0.2);
+    background-color: var(--color-border-soft);
     transform: scale(0.98);
 }
 
@@ -401,7 +441,7 @@
     overflow-x: auto;
     border-radius: 1rem;
     border: 1px solid var(--color-border-soft);
-    background-color: #ffffff;
+    background-color: var(--color-white);
     box-shadow: var(--shadow-subtle);
 }
 
@@ -410,6 +450,10 @@
     min-width: 640px;
     border-collapse: collapse;
     font-size: 0.875rem;
+}
+
+.table-services {
+    min-width: 868px;
 }
 
 .table-modern thead th {
@@ -441,7 +485,7 @@
 }
 
 .table-modern tbody tr:hover {
-    background-color: rgba(22, 119, 210, 0.03);
+    background-color: var(--color-row-hover);
 }
 
 /* ==========================================================================
@@ -451,39 +495,39 @@
 .card {
     border-radius: 0.875rem;
     border: 1px solid var(--color-border-soft);
-    background-color: #ffffff;
+    background-color: var(--color-white);
     padding: 1.5rem;
-    box-shadow: 0 1px 3px 0 rgba(11, 31, 68, 0.04);
+    box-shadow: var(--shadow-subtle);
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .card-hover {
     border-radius: 0.875rem;
     border: 1px solid var(--color-border-soft);
-    background-color: #ffffff;
+    background-color: var(--color-white);
     padding: 1.5rem;
-    box-shadow: 0 1px 3px 0 rgba(11, 31, 68, 0.04);
+    box-shadow: var(--shadow-subtle);
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .card-hover:hover {
     transform: translateY(-3px);
-    border-color: rgba(22, 119, 210, 0.4);
-    box-shadow: 0 16px 36px -6px rgba(11, 31, 68, 0.1);
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-elevated);
 }
 
 .card-tile {
     border-radius: 0.875rem;
     border: 1px solid var(--color-border-soft);
-    background-color: #ffffff;
-    box-shadow: 0 1px 3px 0 rgba(11, 31, 68, 0.04);
+    background-color: var(--color-white);
+    box-shadow: var(--shadow-subtle);
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .card-tile:hover {
     transform: translateY(-3px);
-    border-color: rgba(22, 119, 210, 0.4);
-    box-shadow: 0 16px 36px -6px rgba(11, 31, 68, 0.1);
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-elevated);
 }
 
 /* ==========================================================================
@@ -494,23 +538,23 @@
     width: 100%;
     border-radius: 0.5rem;
     border: 1px solid var(--color-border-soft);
-    background-color: #ffffff;
+    background-color: var(--color-white);
     padding: 0.625rem 0.875rem;
     font-size: 0.875rem;
     line-height: 1.25rem;
     color: var(--color-body-dark);
-    box-shadow: 0 1px 2px 0 rgba(11, 31, 68, 0.02);
+    box-shadow: var(--shadow-subtle);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .input::placeholder {
-    color: #64748b;
+    color: var(--color-slate);
 }
 
 .input:focus {
-    border-color: var(--color-tech-blue);
+    border-color: var(--color-focus-ring);
     outline: none;
-    box-shadow: 0 0 0 3px rgba(22, 119, 210, 0.15);
+    box-shadow: 0 0 0 3px var(--color-electric-light);
 }
 
 .label {
@@ -531,7 +575,7 @@
     margin-top: 0.25rem;
     font-size: 0.75rem;
     font-weight: 500;
-    color: #dc2626;
+    color: var(--color-danger-fg);
 }
 
 /* ==========================================================================
@@ -586,7 +630,7 @@
 
 .rich-editor-content blockquote {
     margin: 0.75rem 0;
-    border-left: 3px solid var(--color-tech-blue);
+    border-left: 3px solid var(--color-navy);
     padding-left: 0.875rem;
     color: var(--color-navy);
     font-style: italic;
@@ -599,7 +643,7 @@
 }
 
 .rich-editor-content a {
-    color: var(--color-tech-blue);
+    color: var(--color-primary);
     text-decoration: underline;
     text-underline-offset: 2px;
 }
@@ -624,45 +668,57 @@
 }
 
 .badge-primary {
-    background-color: rgba(11, 31, 68, 0.08);
+    background-color: var(--color-electric-light);
     color: var(--color-navy);
-    border: 1px solid rgba(11, 31, 68, 0.15);
+    border: 1px solid var(--color-border-soft);
 }
 
 .badge-secondary {
-    background-color: rgba(22, 119, 210, 0.08);
-    color: var(--color-tech-blue);
-    border: 1px solid rgba(22, 119, 210, 0.2);
+    background-color: var(--color-info-bg);
+    color: var(--color-info-fg);
+    border: 1px solid var(--color-info-border);
 }
 
 .badge-crimson {
-    background-color: rgba(229, 37, 50, 0.08);
-    color: var(--color-crimson);
-    border: 1px solid rgba(229, 37, 50, 0.25);
+    background-color: var(--color-crimson-tint);
+    color: var(--color-crimson-dark);
+    border: 1px solid var(--color-danger-border);
 }
 
 .badge-success {
-    background-color: #ecfdf5;
-    color: #065f46;
-    border: 1px solid #a7f3d0;
+    background-color: var(--color-success-bg);
+    color: var(--color-success-fg);
+    border: 1px solid var(--color-success-border);
 }
 
 .badge-warning {
-    background-color: #fffbeb;
-    color: #92400e;
-    border: 1px solid #fde68a;
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-fg);
+    border: 1px solid var(--color-warning-border);
 }
 
 .badge-danger {
-    background-color: #fef2f2;
-    color: #991b1b;
-    border: 1px solid #fecaca;
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger-fg);
+    border: 1px solid var(--color-danger-border);
 }
 
 .badge-neutral {
-    background-color: #f1f5f9;
-    color: #475569;
-    border: 1px solid #e2e8f0;
+    background-color: var(--color-neutral-bg);
+    color: var(--color-neutral-fg);
+    border: 1px solid var(--color-neutral-border);
+}
+
+.badge-info {
+    background-color: var(--color-info-bg);
+    color: var(--color-info-fg);
+    border: 1px solid var(--color-info-border);
+}
+
+.badge-pending {
+    background-color: var(--color-pending-bg);
+    color: var(--color-pending-fg);
+    border: 1px solid var(--color-pending-border);
 }
 
 /* ==========================================================================
@@ -677,8 +733,12 @@
 .btn-outline-light:focus-visible,
 a:focus-visible,
 button:focus-visible {
-    outline: 2px solid var(--color-tech-blue);
+    outline: 2px solid var(--color-focus-ring);
     outline-offset: 2px;
+}
+
+.btn-outline-light:focus-visible {
+    outline-color: var(--color-focus-ring-on-dark);
 }
 }
 
@@ -741,7 +801,7 @@ button:focus-visible {
 }
 
 .about-copy a {
-    color: var(--color-tech-blue);
+    color: var(--color-primary);
     text-decoration: underline;
     text-underline-offset: 3px;
 }
@@ -768,36 +828,22 @@ button:focus-visible {
 .tech-grid-pattern {
     background-size: 32px 32px;
     background-image: 
-        linear-gradient(to right, rgba(11, 31, 68, 0.035) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(11, 31, 68, 0.035) 1px, transparent 1px);
+        linear-gradient(to right, rgba(11, 23, 48, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(11, 23, 48, 0.035) 1px, transparent 1px);
 }
 
 .tech-grid-pattern-dark {
     background-size: 36px 36px;
     background-image: 
-        linear-gradient(to right, rgba(77, 166, 248, 0.07) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(77, 166, 248, 0.07) 1px, transparent 1px);
+        linear-gradient(to right, color-mix(in srgb, var(--color-spotlight-glow) 7%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--color-spotlight-glow) 7%, transparent) 1px, transparent 1px);
 }
 
 /* ==========================================================================
    COLOR UTILITIES
+   Utility warna dihasilkan dari token @theme (bg-light-gray, bg-electric-light,
+   text-primary, dan seterusnya). Hanya efek kaca yang ditulis manual.
    ========================================================================== */
-
-.bg-off-white {
-    background-color: #f6f8fc;
-}
-
-.bg-light-blue {
-    background-color: #EAF1FF;
-}
-
-.text-electric-blue {
-    color: #2563EB;
-}
-
-.border-electric-blue {
-    border-color: #2563EB;
-}
 
 /* Glass Navbar Background */
 .bg-navy-glass {
@@ -810,19 +856,6 @@ button:focus-visible {
     border-color: rgba(255, 255, 255, 0.15);
 }
 
-/* Electric Blue hover utilities */
-.text-electric-blue-hover {
-    color: #1D4ED8;
-}
-
-.bg-electric-blue {
-    background-color: #2563EB;
-}
-
-.bg-electric-blue-hover {
-    background-color: #1D4ED8;
-}
-
 /* ==========================================================================
    SERVICE CARD GRADIENT OVERLAYS
    ========================================================================== */
@@ -833,14 +866,14 @@ button:focus-visible {
     left: 0;
     right: 0;
     height: 80%;
-    background: linear-gradient(to top, rgba(11, 31, 68, 0.75) 0%, rgba(11, 31, 68, 0) 70%, transparent 100%);
+    background: linear-gradient(to top, rgba(11, 23, 48, 0.75) 0%, rgba(11, 23, 48, 0) 70%, transparent 100%);
     pointer-events: none;
 }
 
 .gradient-navy-bottom-dark {
     position: absolute;
     inset: 0;
-    background: linear-gradient(to bottom, rgba(11, 31, 68, 0.6) 0%, rgba(11, 31, 68, 0.9) 100%);
+    background: linear-gradient(to bottom, rgba(11, 23, 48, 0.6) 0%, rgba(11, 23, 48, 0.9) 100%);
     pointer-events: none;
 }
 
@@ -849,7 +882,10 @@ button:focus-visible {
     width: 600px;
     height: 600px;
     border-radius: 9999px;
-    background: radial-gradient(circle, rgba(77, 166, 248, 0.15) 0%, rgba(22, 119, 210, 0.05) 50%, transparent 70%);
+    background: radial-gradient(circle,
+        color-mix(in srgb, var(--color-spotlight-glow) 15%, transparent) 0%,
+        color-mix(in srgb, var(--color-tech-blue) 5%, transparent) 50%,
+        transparent 70%);
     pointer-events: none;
     filter: blur(48px);
 }
@@ -868,7 +904,7 @@ button:focus-visible {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: linear-gradient(to bottom, rgba(11, 31, 68, 0.05) 0%, transparent 60%);
+    background: linear-gradient(to bottom, rgba(11, 23, 48, 0.05) 0%, transparent 60%);
     opacity: 0;
     transition: opacity 0.35s ease;
     pointer-events: none;
@@ -882,50 +918,14 @@ button:focus-visible {
     background: rgba(255, 255, 255, 0.9);
     backdrop-filter: blur(8px);
     border-radius: 9999px;
-    box-shadow: 0 4px 12px rgba(11, 31, 68, 0.15);
+    box-shadow: var(--shadow-default);
     transition: all 0.35s ease;
 }
 
 .glass-button:hover {
     background: rgba(255, 255, 255, 0.95);
     transform: scale(1.1);
-    box-shadow: 0 8px 24px rgba(11, 31, 68, 0.25);
-}
-
-/* Layout Size Badge Styles */
-.layout-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.25rem 0.625rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    border-radius: 9999px;
-    white-space: nowrap;
-}
-
-.layout-badge.small {
-    background-color: rgba(102, 187, 106, 0.15);
-    color: #4cafe4;
-    border: 1px solid rgba(102, 187, 106, 0.3);
-}
-
-.layout-badge.large {
-    background-color: rgba(37, 99, 235, 0.12);
-    color: #2563eb;
-    border: 1px solid rgba(37, 99, 235, 0.3);
-}
-
-.layout-badge.wide {
-    background-color: rgba(244, 163, 87, 0.15);
-    color: #fbbf24;
-    border: 1px solid rgba(244, 163, 87, 0.3);
-}
-
-.layout-badge.tall {
-    background-color: rgba(53, 176, 244, 0.15);
-    color: #3b82f6;
-    border: 1px solid rgba(53, 176, 244, 0.3);
+    box-shadow: var(--shadow-elevated);
 }
 
 /* ==========================================================================
@@ -1111,6 +1111,18 @@ button:focus-visible {
    DIALOG (Radix): transisi buka/tutup yang halus
    ========================================================================== */
 
+/* Spotlight hanya menyala diam-diam: opacity naik-turun tanpa transform supaya
+   posisi absolut yang diberikan caller tidak bergeser. */
+@keyframes nds-spotlight {
+    0%,
+    100% {
+        opacity: 0;
+    }
+    50% {
+        opacity: 0.6;
+    }
+}
+
 /* Plugin animasi tidak dipakai, jadi fade + zoom pendek ditulis di sini.
    Pemposisian dialog memakai properti `translate` dari utility Tailwind,
    sehingga keyframe ini TIDAK boleh menyentuh `transform` — kalau keduanya
@@ -1230,6 +1242,27 @@ button:focus-visible {
 
 .promo-popup-content[data-state="closed"] {
     animation: nds-dialog-content-out 150ms ease-in both;
+}
+
+/* ==========================================================================
+   MARQUEE PORTOFOLIO (beranda)
+   ========================================================================== */
+
+/* Posisi track diatur GSAP, bukan CSS keyframes: lebar satu grup diukur dari
+   kartu yang tergambar, lalu track digeser tepat selebar grup itu. */
+
+/* Mask di tepi kiri-kanan menandakan track berlanjut dan mencegah gambar
+   terpotong mendadak di batas section. */
+.nds-marquee-row {
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%);
+}
+
+.nds-marquee-track {
+    display: flex;
+    width: max-content;
+    will-change: transform;
 }
 
 /* ==========================================================================

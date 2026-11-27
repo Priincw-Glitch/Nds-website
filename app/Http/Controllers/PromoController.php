@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Promo;
+use App\Models\PromoCategory;
 use App\Models\ServiceCategory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,52 +37,129 @@ class PromoController extends Controller
 
     /**
      * Data katalog promo (daftar + kategori + filter) yang dipakai index maupun show.
+     * Mengelompokkan promo ke dalam seksi kategori layanan (section-based categorized catalog).
      */
     private function catalog(Request $request): array
     {
-        $query = Promo::active()->with('category');
+        // 1. Ambil kategori promo (atau fallback service_categories jika belum ada kategori promo)
+        $promoCategories = PromoCategory::orderBy('sort_order', 'asc')
+            ->orderBy('name', 'asc')
+            ->get();
 
-        // Pencarian judul / deskripsi
+        $usePromoCategories = $promoCategories->isNotEmpty();
+        $categories = $usePromoCategories
+            ? $promoCategories
+            : ServiceCategory::orderBy('sort_order', 'asc')->orderBy('name', 'asc')->get();
+
+        // 2. Query promo aktif
+        $promoQuery = Promo::active()->with(['category', 'promoCategory', 'serviceCategory']);
+
         if ($request->filled('q')) {
             $q = trim($request->input('q'));
-            $query->where(function ($builder) use ($q) {
+            $promoQuery->where(function ($builder) use ($q) {
                 $builder->where('title', 'like', "%{$q}%")
                     ->orWhere('description', 'like', "%{$q}%");
             });
         }
 
-        // Filter Kategori
-        if ($request->filled('category')) {
-            $category = $request->input('category');
-            if ($category === 'promo-terbatas' || $category === 'terbatas') {
-                $query->whereNotNull('end_date');
-            } elseif ($category === 'diskon') {
-                $query->where(function ($b) {
-                    $b->where('discount_type', '!=', 'none')
-                        ->orWhere('discount_percentage', '>', 0)
-                        ->orWhere('discount_amount', '>', 0)
-                        ->orWhere('title', 'like', '%diskon%')
-                        ->orWhere('title', 'like', '%gratis%');
-                });
-            } else {
-                // Filter berdasarkan slug kategori di database
-                $query->whereHas('category', fn ($q) => $q->where('slug', $category));
+        $allPromos = $promoQuery->orderBy('sort_order', 'asc')
+            ->orderByDesc('start_date')
+            ->get();
+
+        // 3. Kelompokkan promo aktif ke dalam section per kategori
+        $sections = [];
+        $eligibleCategories = [];
+
+        foreach ($categories as $cat) {
+            $catPromos = $allPromos->filter(function ($p) use ($cat, $usePromoCategories) {
+                if ($usePromoCategories) {
+                    if ($p->promo_category_id) {
+                        return $p->promo_category_id === $cat->id;
+                    }
+                    return $p->service_category_id === $cat->id || ($p->serviceCategory?->slug === $cat->slug);
+                }
+
+                return $p->service_category_id === $cat->id;
+            })->values();
+
+            if ($catPromos->isNotEmpty()) {
+                $eligibleCategories[] = [
+                    'id' => $cat->id,
+                    'name' => $cat->name,
+                    'slug' => $cat->slug,
+                    'promos_count' => $catPromos->count(),
+                ];
+
+                $sections[] = [
+                    'id' => $cat->id,
+                    'name' => $cat->name,
+                    'slug' => $cat->slug,
+                    'description' => $cat->description,
+                    'promos' => $catPromos,
+                    'promos_count' => $catPromos->count(),
+                ];
             }
         }
 
-        $promos = $query->orderBy('sort_order', 'asc')
+        // 4. Promo tanpa kategori dikelompokkan ke "Penawaran Lainnya"
+        $uncategorized = $allPromos->filter(function ($p) use ($usePromoCategories) {
+            if ($usePromoCategories) {
+                return is_null($p->promo_category_id) && is_null($p->service_category_id);
+            }
+            return is_null($p->service_category_id);
+        })->values();
+        if ($uncategorized->isNotEmpty()) {
+            $eligibleCategories[] = [
+                'id' => 0,
+                'name' => 'Lainnya',
+                'slug' => 'lainnya',
+                'promos_count' => $uncategorized->count(),
+            ];
+
+            $sections[] = [
+                'id' => 0,
+                'name' => 'Penawaran Lainnya',
+                'slug' => 'lainnya',
+                'description' => 'Penawaran dan paket spesial lainnya dari Nusantara Digital Solution.',
+                'promos' => $uncategorized,
+                'promos_count' => $uncategorized->count(),
+            ];
+        }
+
+        // 5. Query flat paginasi dipertahankan untuk kompatibilitas
+        $flatQuery = Promo::active()->with('category');
+        if ($request->filled('q')) {
+            $q = trim($request->input('q'));
+            $flatQuery->where(function ($b) use ($q) {
+                $b->where('title', 'like', "%{$q}%")
+                    ->orWhere('description', 'like', "%{$q}%");
+            });
+        }
+        if ($request->filled('category')) {
+            $cat = $request->input('category');
+            if ($cat === 'lainnya') {
+                $flatQuery->where(function ($b) {
+                    $b->whereNull('promo_category_id')->whereNull('service_category_id');
+                });
+            } elseif ($cat === 'promo-terbatas' || $cat === 'terbatas') {
+                $flatQuery->whereNotNull('end_date');
+            } else {
+                $flatQuery->where(function ($b) use ($cat) {
+                    $b->whereHas('promoCategory', fn ($q) => $q->where('slug', $cat))
+                        ->orWhereHas('category', fn ($q) => $q->where('slug', $cat))
+                        ->orWhereHas('serviceCategory', fn ($q) => $q->where('slug', $cat));
+                });
+            }
+        }
+        $promosPaginated = $flatQuery->orderBy('sort_order', 'asc')
             ->orderByDesc('start_date')
-            ->paginate(9)
+            ->paginate(12)
             ->withQueryString();
 
-        $categories = ServiceCategory::withCount(['promos' => fn ($q) => $q->active()])
-            ->orderBy('sort_order', 'asc')
-            ->orderBy('name', 'asc')
-            ->get();
-
         return [
-            'promos' => $promos,
-            'categories' => $categories,
+            'promos' => $promosPaginated,
+            'categorySections' => $sections,
+            'categories' => $eligibleCategories,
             'filters' => $request->only(['category', 'q']),
         ];
     }

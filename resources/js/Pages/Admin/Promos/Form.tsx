@@ -1,4 +1,4 @@
-﻿import { Head, Link, useForm, router } from "@inertiajs/react";
+import { Head, Link, useForm, router } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { useState, useMemo } from "react";
 import {
@@ -36,7 +36,9 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
     const { data, setData, post, processing, errors, isDirty, transform } = useForm({
         title: promo?.title || "",
         slug: promo?.slug || "",
-        service_category_id: promo?.service_category_id ? String(promo.service_category_id) : "",
+        promo_category_id: promo?.promo_category_id
+            ? String(promo.promo_category_id)
+            : "",
         description: promo?.description || "",
         discount_type: (promo?.discount_type || "none") as "none" | "percentage" | "fixed" | "special_price",
         original_price: promo?.original_price !== null && promo?.original_price !== undefined ? String(promo.original_price) : "",
@@ -195,8 +197,9 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
         slug: data.slug || "nama-promo",
         description: data.description || "Deskripsi singkat promo.",
         image: imagePreviewUrl,
-        service_category_id: data.service_category_id ? Number(data.service_category_id) : null,
-        category: categories.find((c) => String(c.id) === String(data.service_category_id)) || null,
+        promo_category_id: data.promo_category_id ? Number(data.promo_category_id) : null,
+        service_category_id: promo?.service_category_id ?? null,
+        category: categories.find((c) => String(c.id) === String(data.promo_category_id)) || null,
         discount_type: data.discount_type,
         original_price: originalPriceNum,
         discount_percentage: discountPercentNum,
@@ -289,21 +292,28 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
 
                             {/* Category Select */}
                             <div>
-                                <label className="label text-xs">Kategori Layanan</label>
+                                <label className="label text-xs">Kategori Promo</label>
                                 <select
-                                    value={data.service_category_id}
-                                    onChange={(e) => setData("service_category_id", e.target.value)}
+                                    value={data.promo_category_id}
+                                    onChange={(e) => setData("promo_category_id", e.target.value)}
+                                    aria-invalid={Boolean(errors.promo_category_id)}
+                                    aria-describedby={errors.promo_category_id ? "promo-category-error" : undefined}
                                     className="input text-xs"
                                 >
-                                    <option value="">Tanpa Kategori</option>
+                                    <option value="">-- Pilih Kategori Promo --</option>
                                     {categories.map((c) => (
                                         <option key={c.id} value={c.id}>
                                             {c.name}
                                         </option>
                                     ))}
                                 </select>
+                                {errors.promo_category_id && (
+                                    <p id="promo-category-error" className="mt-1 text-xs text-crimson">
+                                        {errors.promo_category_id}
+                                    </p>
+                                )}
                                 <p className="mt-1 text-[11px] text-body-text">
-                                    Kategori mengikuti daftar layanan website.
+                                    Pilih kategori promo yang sesuai untuk pengelompokan penawaran di katalog publik.
                                 </p>
                             </div>
 
@@ -328,7 +338,7 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
                                     placeholder="https://... atau 08123456789 (opsional)"
                                     className="input text-xs font-mono"
                                 />
-                                <p className="mt-1 text-[11px] text-body-text/60">
+                                <p className="mt-1 text-[11px] text-slate">
                                     Bisa diisi link website, link WhatsApp, atau nomor telepon (08...). Kosongkan untuk mengarahkan ke halaman Kontak NDS.
                                 </p>
                                 {errors.cta_url && <p className="mt-1 text-xs text-crimson">{errors.cta_url}</p>}
@@ -367,7 +377,7 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
                                             </button>
                                         </div>
                                     ) : (
-                                        <div className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg border border-dashed border-border-soft bg-light-gray text-body-text/50">
+                                        <div className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg border border-dashed border-border-soft bg-light-gray text-slate">
                                             <Upload className="h-5 w-5" />
                                         </div>
                                     )}

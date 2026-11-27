@@ -1,7 +1,7 @@
 import { Seo } from "@/Components/Seo";
 import { withFrontendLayout } from "@/utils/layout";
 import { Calendar } from "lucide-react";
-import { Spotlight } from "@/Components/ui/Spotlight";
+import { PageHero } from "@/Components/PageHero";
 import { storageUrl, assetUrl } from "@/utils/assets";
 
 interface PageContent {
@@ -71,25 +71,13 @@ function Privacy({ page }: { page?: PageContent | null }) {
                 }
             />
 
-            {/* Hero */}
-            <section className="relative overflow-hidden bg-navy pt-24 pb-18 sm:pt-28 sm:pb-20 lg:pt-28 lg:pb-28">
-                <Spotlight className="-top-24 left-1/3" fill="#4da6f8" />
-                <div className="container-nds relative z-10">
-                    <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
-                        <div>
-                            <h1 className="heading-1 text-white! tracking-tight">
-                                {page?.hero_title || page?.title || "Kebijakan Privasi"}
-                            </h1>
-                        </div>
-                        <div>
-                            <p className="max-w-md text-base leading-relaxed text-white/80 sm:text-lg">
-                                {page?.hero_description ||
-                                    "Nusantara Digital Solution menghargai dan berkomitmen menjaga kerahasiaan informasi yang Anda percayakan kepada kami saat menggunakan layanan dan situs web ini."}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </section>
+            <PageHero
+                title={page?.hero_title || page?.title || "Kebijakan Privasi"}
+                description={
+                    page?.hero_description ||
+                    "Nusantara Digital Solution menghargai dan berkomitmen menjaga kerahasiaan informasi yang Anda percayakan kepada kami saat menggunakan layanan dan situs web ini."
+                }
+            />
 
             {/* Content Articles */}
             <section className="bg-light-gray py-16 lg:py-24">

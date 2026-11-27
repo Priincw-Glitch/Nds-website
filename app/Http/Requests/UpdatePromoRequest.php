@@ -49,6 +49,9 @@ class UpdatePromoRequest extends FormRequest
         }
 
         // 3. Fallback untuk Kategori: jika tidak dikirim dalam request, pertahankan nilai lama
+        if (!$this->has('promo_category_id') && $targetPromo) {
+            $this->merge(['promo_category_id' => $targetPromo->promo_category_id]);
+        }
         if (!$this->has('service_category_id') && $targetPromo) {
             $this->merge(['service_category_id' => $targetPromo->service_category_id]);
         }
@@ -116,6 +119,7 @@ class UpdatePromoRequest extends FormRequest
                 'max:255',
                 Rule::unique('promos', 'slug')->ignore($id),
             ],
+            'promo_category_id' => ['nullable', 'exists:promo_categories,id'],
             'service_category_id' => ['nullable', 'exists:service_categories,id'],
             'description' => ['nullable', 'string'],
             'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -148,6 +152,7 @@ class UpdatePromoRequest extends FormRequest
             'title.required' => 'Nama promo wajib diisi.',
             'slug.required' => 'Slug promo wajib diisi.',
             'slug.unique' => 'Slug promo sudah digunakan, gunakan slug lain.',
+            'promo_category_id.exists' => 'Kategori promo yang dipilih tidak ditemukan. Pilih kategori yang masih tersedia.',
             'service_category_id.exists' => 'Kategori layanan yang dipilih tidak valid.',
             'discount_type.required' => 'Pilih jenis penawaran promo.',
             'discount_type.in' => 'Jenis penawaran tidak valid.',

@@ -121,7 +121,7 @@ export default function Notifications({ notifications }: Props) {
                                                         {!n.is_read && <span className="badge badge-secondary">Belum Dibaca</span>}
                                                     </div>
                                                     <p className="mt-1 text-xs leading-relaxed text-body-text">{n.message}</p>
-                                                    <p className="mt-1 text-[11px] text-body-text/60">
+                                                    <p className="mt-1 text-[11px] text-slate">
                                                         {new Date(n.created_at).toLocaleString('id-ID', {
                                                             day: 'numeric',
                                                             month: 'short',

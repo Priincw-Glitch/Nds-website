@@ -27,6 +27,29 @@ class Service extends Model
         'is_published' => 'boolean',
     ];
 
+    /**
+     * Katalog NDS bersifat tetap: enam layanan ini saja yang dikelola Admin
+     * dan ditampilkan ke publik.
+     */
+    public const FIXED_SLUGS = [
+        'web-development',
+        'software-application',
+        'management-network',
+        'it-consultant',
+        'server-management',
+        'cctv',
+    ];
+
+    public function scopeFixed($query)
+    {
+        return $query->whereIn('slug', self::FIXED_SLUGS);
+    }
+
+    public function isFixed(): bool
+    {
+        return in_array($this->slug, self::FIXED_SLUGS, true);
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(ServiceCategory::class, 'service_category_id');

@@ -22,7 +22,7 @@ interface NavigationState {
 }
 
 const baseButtonClass =
-    "flex h-11 w-11 items-center justify-center rounded-xl border bg-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tech-blue";
+    "flex h-11 w-11 items-center justify-center rounded-xl border bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
 
 /**
  * Card carousel for the Blog listing. Follows the Promo card grid rhythm:
@@ -92,11 +92,11 @@ export function ArticleCarousel<T>({
                     className={cn(
                         baseButtonClass,
                         canGoPrev
-                            ? "cursor-pointer border-border-soft text-navy hover:border-tech-blue/50 hover:text-tech-blue"
-                            : "cursor-not-allowed border-border-soft/60 text-navy/30"
+                            ? "cursor-pointer border-border-soft text-navy hover:border-primary/40 hover:text-primary"
+                            : "cursor-not-allowed border-dashed border-border-soft bg-white text-slate"
                     )}
                 >
-                    <ChevronLeft className="h-4 w-4" />
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                     type="button"
@@ -106,11 +106,11 @@ export function ArticleCarousel<T>({
                     className={cn(
                         baseButtonClass,
                         canGoNext
-                            ? "cursor-pointer border-border-soft text-navy hover:border-tech-blue/50 hover:text-tech-blue"
-                            : "cursor-not-allowed border-border-soft/60 text-navy/30"
+                            ? "cursor-pointer border-border-soft text-navy hover:border-primary/40 hover:text-primary"
+                            : "cursor-not-allowed border-dashed border-border-soft bg-white text-slate"
                     )}
                 >
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
             </div>
         </div>

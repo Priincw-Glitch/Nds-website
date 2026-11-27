@@ -70,8 +70,23 @@ class ProfileController extends Controller
 
         $user->update(['password' => Hash::make($request->password)]);
 
-        ActivityLog::log('password_change', 'Admin changed password via mobile', $user);
+        // Password admin berubah: seluruh token Sanctum (termasuk yang sedang
+        // dipakai) dan sesi web admin lain harus berakhir.
+        $user->revokeAllTokens();
+        $user->terminateAllSessions();
 
-        return response()->json(['message' => 'Password berhasil diperbarui.']);
+        ActivityLog::record(
+            'admin_password_change',
+            'Admin mengubah password akunnya sendiri melalui aplikasi mobile.',
+            $user,
+            ['method' => 'mobile'],
+            $user,
+            $request,
+        );
+
+        return response()->json([
+            'message' => 'Password berhasil diperbarui. Seluruh sesi berakhir; silakan login kembali.',
+            'require_relogin' => true,
+        ]);
     }
 }

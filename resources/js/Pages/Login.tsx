@@ -24,7 +24,7 @@ export default function Login({ status }: { status?: string }) {
     const [showPassword, setShowPassword] = useState(false);
 
     const { data, setData, post, processing, errors } = useForm({
-        email: '',
+        login: '',
         password: '',
         remember: false,
     });
@@ -57,7 +57,7 @@ export default function Login({ status }: { status?: string }) {
                     >
                         <defs>
                             <pattern id="login-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#E2E8F0" strokeWidth="0.75" />
+                                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--color-border-soft)" strokeWidth="0.75" />
                             </pattern>
                         </defs>
                         <rect width="100%" height="100%" fill="url(#login-grid)" />
@@ -71,7 +71,7 @@ export default function Login({ status }: { status?: string }) {
                         <Link
                             href={route('home')}
                             aria-label={`Kembali ke beranda ${companyName}`}
-                            className="inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue"
+                            className="inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                             <img src={logoPath} alt={companyName} className="h-9 w-auto object-contain lg:h-10" />
                         </Link>
@@ -106,7 +106,7 @@ export default function Login({ status }: { status?: string }) {
                     />
 
                     <div className="relative z-10 w-full max-w-[430px]">
-                        <div className="rounded-2xl border border-border-soft bg-white p-8 shadow-card sm:p-10">
+                        <div className="rounded-2xl border border-border-soft bg-white p-8 shadow-default sm:p-10">
                             <div className="mb-8 flex flex-col">
                                 <div className="mb-4 flex items-center justify-between">
                                     <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-tech-blue/20 bg-electric-light text-tech-blue">
@@ -121,8 +121,8 @@ export default function Login({ status }: { status?: string }) {
                             </div>
 
                             {status && (
-                                <div className="mb-5 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-                                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                                <div className="mb-5 flex items-center gap-2 rounded-lg border border-success-border bg-success-bg px-4 py-3 text-sm font-medium text-success-fg">
+                                    <CheckCircle2 className="h-4 w-4 shrink-0 text-success-fg" />
                                     <span>{status}</span>
                                 </div>
                             )}
@@ -130,10 +130,10 @@ export default function Login({ status }: { status?: string }) {
                             {(flash?.error || errorList.length > 0) && (
                                 <div
                                     role="alert"
-                                    className="mb-5 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3"
+                                    className="mb-5 flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-4 py-3"
                                 >
-                                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-                                    <div className="space-y-1 text-sm text-red-700">
+                                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-fg" />
+                                    <div className="space-y-1 text-sm text-danger-fg">
                                         {flash?.error && <p>{flash.error}</p>}
                                         {errorList.map(([key, message]) => (
                                             <p key={key}>{message}</p>
@@ -144,17 +144,17 @@ export default function Login({ status }: { status?: string }) {
 
                             <form onSubmit={submit} className="space-y-4">
                                 <div className="space-y-1.5">
-                                    <label htmlFor="email" className="block text-xs font-semibold tracking-wide text-navy">
-                                        Email
+                                    <label htmlFor="login" className="block text-xs font-semibold tracking-wide text-navy">
+                                        Email atau Username
                                     </label>
                                     <div className="relative flex items-center">
                                         <input
-                                            id="email"
-                                            type="email"
-                                            value={data.email}
-                                            onChange={(e) => setData('email', e.target.value)}
-                                            className="w-full rounded-lg border border-border-strong bg-white py-2.5 pl-3.5 pr-10 text-sm text-navy transition-colors placeholder:text-body-text/60 focus:border-tech-blue focus:outline-none focus:ring-2 focus:ring-tech-blue/20"
-                                            placeholder="nama@email.com"
+                                            id="login"
+                                            type="text"
+                                            value={data.login}
+                                            onChange={(e) => setData('login', e.target.value)}
+                                            className="w-full rounded-lg border border-border-strong bg-white py-2.5 pl-3.5 pr-10 text-sm text-navy transition-colors placeholder:text-slate focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                            placeholder="nama@email.com atau username"
                                             autoComplete="username"
                                             required
                                         />
@@ -174,7 +174,7 @@ export default function Login({ status }: { status?: string }) {
                                             type={showPassword ? 'text' : 'password'}
                                             value={data.password}
                                             onChange={(e) => setData('password', e.target.value)}
-                                            className="w-full rounded-lg border border-border-strong bg-white py-2.5 pl-3.5 pr-12 text-sm text-navy transition-colors placeholder:text-body-text/60 focus:border-tech-blue focus:outline-none focus:ring-2 focus:ring-tech-blue/20"
+                                            className="w-full rounded-lg border border-border-strong bg-white py-2.5 pl-3.5 pr-12 text-sm text-navy transition-colors placeholder:text-slate focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                                             placeholder="Masukkan kata sandi"
                                             autoComplete="current-password"
                                             required
@@ -184,7 +184,7 @@ export default function Login({ status }: { status?: string }) {
                                             onClick={() => setShowPassword((v) => !v)}
                                             aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                                             aria-pressed={showPassword}
-                                            className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-body-text/70 transition-colors hover:text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue"
+                                            className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-body-text/70 transition-colors hover:text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                         >
                                             {showPassword ? (
                                                 <EyeOff className="h-[19px] w-[19px]" />
@@ -205,7 +205,7 @@ export default function Login({ status }: { status?: string }) {
                                             type="checkbox"
                                             checked={data.remember}
                                             onChange={(e) => setData('remember', e.target.checked)}
-                                            className="h-4 w-4 cursor-pointer rounded border-border-strong accent-tech-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2"
+                                            className="h-4 w-4 cursor-pointer rounded border-border-strong accent-tech-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                         />
                                         <span className="text-xs font-medium text-body-text transition-colors group-hover:text-navy">
                                             Ingat Saya
@@ -213,7 +213,7 @@ export default function Login({ status }: { status?: string }) {
                                     </label>
                                     <Link
                                         href={route('password.request')}
-                                        className="rounded py-1 text-xs font-medium text-tech-blue transition-colors hover:text-tech-blue-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue"
+                                        className="rounded py-1 text-xs font-medium text-tech-blue transition-colors hover:text-tech-blue-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                     >
                                         Lupa Password?
                                     </Link>
@@ -222,7 +222,7 @@ export default function Login({ status }: { status?: string }) {
                                 <button
                                     type="submit"
                                     disabled={processing}
-                                    className="group flex w-full items-center justify-center gap-2 rounded-lg bg-navy px-4 py-3 text-sm font-semibold tracking-wide text-white shadow-sm transition-all duration-200 hover:bg-navy-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-80"
+                                    className="group flex w-full items-center justify-center gap-2 rounded-lg bg-navy px-4 py-3 text-sm font-semibold tracking-wide text-white shadow-sm transition-all duration-200 hover:bg-deep-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-80"
                                 >
                                     {processing ? (
                                         <>

@@ -177,7 +177,7 @@ export default function SupportChat({
                                 key={opponentOnline ? "on" : "off"}
                                 initial={{ opacity: 0 }}
                                 animate={{ opacity: 1 }}
-                                className={`inline-flex items-center gap-1.5 ${opponentOnline ? "text-emerald-700" : "text-body-text/60"}`}
+                                className={`inline-flex items-center gap-1.5 ${opponentOnline ? "text-success-fg" : "text-slate"}`}
                             >
                                 <span
                                     className={`h-1.5 w-1.5 rounded-full ${opponentOnline ? "bg-success" : "bg-body-text/30"}`}
@@ -194,7 +194,7 @@ export default function SupportChat({
             <div
                 ref={scrollRef}
                 onScroll={onScroll}
-                className="min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-light-blue/40 px-3 py-4 sm:px-5"
+                className="min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-electric-light/40 px-3 py-4 sm:px-5"
                 aria-live="polite"
             >
                 {hasOlder && onLoadOlder && (
@@ -279,7 +279,7 @@ export default function SupportChat({
                                         )}
                                         <div
                                             className={`mt-1.5 flex items-center justify-end gap-1 text-[10px] ${
-                                                fromMe && !message.is_internal ? "text-white/70" : "text-body-text/60"
+                                                fromMe && !message.is_internal ? "text-white/70" : "text-slate"
                                             }`}
                                         >
                                             <span className="ml-auto">{formatTime(message.created_at)}</span>
@@ -328,13 +328,13 @@ export default function SupportChat({
             {/* Komposer */}
             <div className="shrink-0 border-t border-border-soft bg-white p-3 sm:p-4">
                 {sendError && (
-                    <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50/90 p-2.5 text-xs text-red-900">
+                    <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-danger-border bg-danger-bg p-2.5 text-xs text-danger-fg">
                         <div className="flex items-start gap-2">
-                            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" />
+                            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger-fg" />
                             <span>{sendError}</span>
                         </div>
                         {onRetry && (
-                            <button type="button" onClick={onRetry} className="shrink-0 font-semibold text-red-900 underline">
+                            <button type="button" onClick={onRetry} className="shrink-0 font-semibold text-danger-fg underline">
                                 Kirim ulang
                             </button>
                         )}
@@ -405,7 +405,7 @@ export default function SupportChat({
                                         <button
                                             type="button"
                                             onClick={() => setAttachments(attachments.filter((_, j) => j !== i))}
-                                            className="text-red-700 hover:text-red-900"
+                                            className="text-danger-fg hover:text-danger-fg"
                                             aria-label={`Hapus ${file.name}`}
                                         >
                                             <X className="h-3 w-3" />
@@ -431,7 +431,7 @@ export default function SupportChat({
                                         type="checkbox"
                                         checked={internal}
                                         onChange={(e) => setInternal(e.target.checked)}
-                                        className="h-3.5 w-3.5 rounded border-border-strong text-tech-blue focus:ring-tech-blue"
+                                        className="h-3.5 w-3.5 rounded border-border-strong text-tech-blue focus:ring-primary"
                                     />
                                     Catatan internal
                                 </label>

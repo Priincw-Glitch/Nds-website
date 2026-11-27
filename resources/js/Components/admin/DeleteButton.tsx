@@ -31,7 +31,7 @@ export function DeleteButton({
             <button
                 type="button"
                 onClick={() => setOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-500/10 hover:border-red-300"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-danger-border bg-white px-2.5 py-1.5 text-xs font-semibold text-danger-fg transition-colors hover:bg-danger-bg hover:border-danger-fg"
                 title={`Hapus ${label}`}
             >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -45,9 +45,9 @@ export function DeleteButton({
                     aria-modal="true"
                     aria-labelledby="delete-dialog-title"
                 >
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-border-soft">
+                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-modal border border-border-soft">
                         <div className="flex items-start gap-4">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-danger-bg text-danger-fg">
                                 <AlertTriangle className="h-5 w-5" />
                             </div>
                             <div className="flex-1">

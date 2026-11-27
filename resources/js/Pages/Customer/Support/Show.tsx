@@ -113,7 +113,7 @@ export default function SupportShow({ ticket }: Props) {
                         <button
                             type="button"
                             onClick={closeTicket}
-                            className="ml-auto rounded-md border border-border-soft px-2.5 py-1 text-[11px] font-semibold text-red-900 hover:bg-red-50"
+                            className="ml-auto rounded-md border border-border-soft px-2.5 py-1 text-[11px] font-semibold text-danger-fg hover:bg-danger-bg"
                         >
                             Tutup percakapan
                         </button>

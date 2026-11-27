@@ -22,8 +22,8 @@ import { useToast } from "@/Components/ui/toast";
 import { Input } from "@/Components/ui/input";
 import { Textarea } from "@/Components/ui/textarea";
 import { Label } from "@/Components/ui/label";
-import { Spotlight } from "@/Components/ui/Spotlight";
-import { useGsapReveal, useHeroAnimation } from "@/hooks/useGsap";
+import { PageHero } from "@/Components/PageHero";
+import { useGsapReveal } from "@/hooks/useGsap";
 import { withFrontendLayout } from "@/utils/layout";
 import { waMeLink } from "@/utils/waLink";
 import type { CompanySettings, ServiceItem, SharedPageProps } from "@/types";
@@ -48,7 +48,7 @@ function ContactRow({
     return (
         <li className="border-b border-border-strong/60 py-4">
             <p className="flex items-center gap-2 text-xs font-medium text-body-text">
-                <Icon className="h-3.5 w-3.5 text-tech-blue" aria-hidden="true" />
+                <Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                 {label}
             </p>
             <div className="mt-1.5 text-sm font-semibold leading-relaxed text-navy">{children}</div>
@@ -57,7 +57,6 @@ function ContactRow({
 }
 
 function Contact({ settings, selectedService }: ContactProps) {
-    useHeroAnimation();
     useGsapReveal();
 
     // Pilihan layanan mengikuti data Admin Panel (navServices), sama seperti navbar.
@@ -78,6 +77,7 @@ function Contact({ settings, selectedService }: ContactProps) {
     });
 
     const isCustomService = data.service === "custom";
+    const errorCount = Object.keys(errors).length;
 
     // Konfirmasi sukses tampil sebagai panel di dalam formulir, bukan alert.
     const [sent, setSent] = useState(false);
@@ -152,63 +152,23 @@ function Contact({ settings, selectedService }: ContactProps) {
         <>
             <Seo
                 title="Hubungi Kami"
-                description="Hubungi tim konsultan Nusantara Digital Solution untuk konsultasi kebutuhan teknologi, jaringan, aplikasi, dan transformasi digital bisnis Anda."
+                description="Hubungi tim NDS untuk konsultasi kebutuhan jaringan, aplikasi, server, dan keamanan bisnis Anda."
             />
 
-            {/* A. HERO — papan judul, bukan kumpulan tombol. */}
-            <section className="relative overflow-hidden bg-navy pt-28 pb-14 sm:pt-32 lg:pt-36 lg:pb-20">
-                {/* Garis blueprint samar: bahasa visual infrastruktur, bukan hiasan. */}
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 opacity-[0.06]"
-                    style={{
-                        backgroundImage:
-                            "linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)",
-                        backgroundSize: "72px 72px",
-                    }}
-                />
-                <Spotlight className="-top-24 left-1/3" fill="#4da6f8" />
-
-                <div className="container-nds relative z-10">
-                    <div className="grid gap-10 lg:grid-cols-12 lg:items-end">
-                        <div className="lg:col-span-8">
-                            <p
-                                data-hero="title"
-                                className="text-[0.7rem] font-semibold uppercase tracking-[0.22em] text-electric-light opacity-0"
-                            >
-                                CONTACT US
-                            </p>
-                            <h1
-                                data-hero="title"
-                                className="mt-5 text-[2.5rem] font-bold leading-[1.03] tracking-[-0.03em] text-white opacity-0 sm:text-[3.25rem] lg:text-[4rem]"
-                            >
-                                Let's Build Something Great Together.
-                            </h1>
-                        </div>
-
-                        <div className="lg:col-span-4">
-                            <p
-                                data-hero="desc"
-                                className="border-t border-white/15 pt-5 text-base leading-relaxed text-white/75 opacity-0"
-                            >
-                                Ceritakan kondisi infrastruktur atau target digitalisasi organisasi Anda.
-                                Tim NDS meninjau setiap permintaan dan menyusun langkah yang paling masuk akal.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </section>
+            <PageHero
+                title="Bicarakan kebutuhan teknologi Anda."
+                description="Ceritakan kondisi infrastruktur atau target Anda. Tim NDS akan meninjau dan menyusun langkah berikutnya."
+            />
 
             {/* B + C. KANAL KOMUNIKASI & FORMULIR KONSULTASI */}
-            <section id="formulir" className="scroll-mt-24 bg-off-white py-16 lg:py-24">
+            <section id="formulir" className="scroll-mt-24 bg-light-gray py-16 lg:py-24">
                 <div className="container-nds grid gap-12 lg:grid-cols-12 lg:gap-10">
                     <aside className="gsap-reveal lg:col-span-4 lg:sticky lg:top-28 lg:self-start">
                         <h2 className="text-xl font-bold tracking-[-0.02em] text-navy sm:text-2xl">
                             Kanal komunikasi
                         </h2>
                         <p className="mt-2 max-w-xs text-sm leading-relaxed text-body-text">
-                            Pilih kanal yang paling nyaman. Untuk kebutuhan yang lebih rinci,
-                            gunakan formulir di samping.
+                            Pilih kanal yang paling nyaman, atau isi formulir di samping.
                         </p>
 
                         <ul className="mt-8 border-t border-border-strong/60">
@@ -216,7 +176,7 @@ function Contact({ settings, selectedService }: ContactProps) {
                                 <ContactRow icon={Mail} label="Email">
                                     <a
                                         href={`mailto:${settings.contact_email}`}
-                                        className="break-all underline decoration-tech-blue/30 underline-offset-4 transition-colors hover:text-tech-blue hover:decoration-tech-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2"
+                                        className="break-all underline decoration-primary/30 underline-offset-4 transition-colors hover:text-primary hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     >
                                         {settings.contact_email}
                                     </a>
@@ -229,7 +189,7 @@ function Contact({ settings, selectedService }: ContactProps) {
                                         href={whatsappUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="underline decoration-tech-blue/30 underline-offset-4 transition-colors hover:text-tech-blue hover:decoration-tech-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2"
+                                        className="underline decoration-primary/30 underline-offset-4 transition-colors hover:text-primary hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     >
                                         {settings?.contact_whatsapp}
                                     </a>
@@ -240,7 +200,7 @@ function Contact({ settings, selectedService }: ContactProps) {
                                 <ContactRow icon={Phone} label="Telepon">
                                     <a
                                         href={`tel:${settings.contact_phone}`}
-                                        className="transition-colors hover:text-tech-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2"
+                                        className="transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     >
                                         {settings.contact_phone}
                                     </a>
@@ -256,7 +216,7 @@ function Contact({ settings, selectedService }: ContactProps) {
                                         href={`https://www.google.com/maps?q=${encodeURIComponent(settings.contact_address)}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-tech-blue transition-colors hover:text-tech-blue-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2"
+                                        className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-primary transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     >
                                         <span>Buka di Google Maps</span>
                                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -273,7 +233,7 @@ function Contact({ settings, selectedService }: ContactProps) {
 
                         <Link
                             href={route("home")}
-                            className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-navy transition-colors hover:text-tech-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2"
+                            className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-navy transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                         >
                             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                             Kembali ke beranda
@@ -299,26 +259,42 @@ function Contact({ settings, selectedService }: ContactProps) {
                                     role="status"
                                     className="px-5 py-12 sm:px-8 focus-visible:outline-none"
                                 >
-                                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-success/10">
-                                        <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />
+                                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-success-bg">
+                                        <CheckCircle2 className="h-5 w-5 text-success-fg" aria-hidden="true" />
                                     </span>
                                     <h3 className="mt-5 text-lg font-bold text-navy">
                                         Permintaan konsultasi terkirim
                                     </h3>
                                     <p className="mt-2 max-w-md text-sm leading-relaxed text-body-text">
                                         {flash?.success ??
-                                            "Terima kasih. Tim NDS akan meninjau kebutuhan Anda dan menghubungi melalui email atau nomor yang Anda berikan."}
+                                            "Tim NDS akan meninjau kebutuhan Anda dan menghubungi melalui email atau telepon."}
                                     </p>
                                     <button
                                         type="button"
                                         onClick={() => setSent(false)}
-                                        className="mt-6 text-sm font-semibold text-tech-blue underline underline-offset-4 transition-colors hover:text-tech-blue-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2"
+                                        className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-4 transition-colors hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     >
                                         Kirim permintaan lain
                                     </button>
                                 </div>
                             ) : (
                                 <form onSubmit={submit} noValidate aria-busy={processing}>
+                                    {errorCount > 0 && (
+                                        <div
+                                            role="alert"
+                                            className="mx-5 mt-6 rounded-lg border border-danger-border bg-danger-bg px-4 py-3 text-sm sm:mx-8"
+                                        >
+                                            <p className="font-semibold text-danger-fg">
+                                                Periksa kembali formulir
+                                            </p>
+                                            <p className="mt-0.5 text-body-text">
+                                                {errorCount === 1
+                                                    ? "Satu kolom perlu diperbaiki sebelum permintaan dikirim."
+                                                    : `${errorCount} kolom perlu diperbaiki sebelum permintaan dikirim.`}
+                                            </p>
+                                        </div>
+                                    )}
+
                                     <div className="grid gap-x-5 gap-y-5 px-5 py-6 sm:grid-cols-2 sm:px-8">
                                         <div>
                                             <Label htmlFor="name">
@@ -425,7 +401,7 @@ function Contact({ settings, selectedService }: ContactProps) {
                                                     onChange={(e) => setData("service", e.target.value)}
                                                     aria-invalid={!!errors.service}
                                                     aria-describedby={errors.service ? "service-error" : undefined}
-                                                    className="box-border h-12 min-h-12 w-full touch-target appearance-none rounded-md border border-border-soft bg-white px-4 py-3 pr-11 text-sm text-navy shadow-xs transition-colors placeholder:text-body-text/50 focus-visible:border-tech-blue focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                                    className="box-border h-12 min-h-12 w-full touch-target appearance-none rounded-md border border-border-soft bg-white px-4 py-3 pr-11 text-sm text-navy shadow-xs transition-colors placeholder:text-slate focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     <option value="" disabled>
                                                         Pilih layanan kebutuhan Anda
@@ -438,7 +414,7 @@ function Contact({ settings, selectedService }: ContactProps) {
                                                     <option value="custom">Lainnya / Custom</option>
                                                 </select>
                                                 <ChevronDown
-                                                    className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-body-text/60"
+                                                    className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate"
                                                     aria-hidden="true"
                                                 />
                                             </div>
@@ -485,7 +461,7 @@ function Contact({ settings, selectedService }: ContactProps) {
                                                 rows={5}
                                                 value={data.message}
                                                 onChange={(e) => setData("message", e.target.value)}
-                                                placeholder="Ceritakan sistem yang berjalan saat ini, kendala yang dihadapi, atau target yang ingin dicapai."
+                                                placeholder="Ceritakan sistem saat ini, kendala, atau target yang ingin dicapai."
                                                 required
                                                 aria-invalid={!!errors.message}
                                                 aria-describedby={errors.message ? "message-error" : undefined}
@@ -501,7 +477,7 @@ function Contact({ settings, selectedService }: ContactProps) {
 
                                     <div className="flex flex-col gap-4 border-t border-border-soft px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
                                         <p className="flex max-w-[17rem] items-start gap-2 text-xs leading-relaxed text-body-text">
-                                            <ShieldCheck className="h-4 w-4 shrink-0 text-tech-blue" aria-hidden="true" />
+                                            <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                                             <span>
                                                 Data hanya dipakai untuk menindaklanjuti permintaan ini dan
                                                 tidak dibagikan ke pihak lain.

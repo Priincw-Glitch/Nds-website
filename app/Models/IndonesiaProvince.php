@@ -11,7 +11,11 @@ class IndonesiaProvince extends Model
     protected $keyType = 'string';
     public $timestamps = false;
 
-    protected $fillable = ['code', 'name'];
+    protected $fillable = ['code', 'name', 'type', 'is_active', 'source', 'source_version'];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
 
     public function regencies()
     {

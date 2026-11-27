@@ -96,7 +96,7 @@ function ToastCard({
             onMouseLeave={() => setPaused(false)}
             onFocusCapture={() => setPaused(true)}
             onBlurCapture={() => setPaused(false)}
-            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-border-soft bg-white p-4 shadow-[0_20px_45px_-28px_rgba(16,38,74,0.55)]"
+            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-border-soft bg-white p-4 shadow-modal"
         >
             <span
                 className={cn(
@@ -120,7 +120,7 @@ function ToastCard({
                 type="button"
                 onClick={() => onDismiss(toast.id)}
                 aria-label="Tutup notifikasi"
-                className="relative -mr-1 -mt-1 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-body-text/70 transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-light-gray hover:text-navy focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2 focus-visible:outline-none"
+                className="relative -mr-1 -mt-1 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-body-text/70 transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-light-gray hover:text-navy focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none"
             >
                 <X className="h-4 w-4" aria-hidden="true" />
             </button>

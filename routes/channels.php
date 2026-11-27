@@ -12,6 +12,11 @@ Broadcast::channel('admin.support', function ($user) {
     return $user->isAdmin();
 });
 
+// Riwayat aktivitas: hanya Admin yang boleh menerima siaran aktivitas baru
+Broadcast::channel('admin.activity', function ($user) {
+    return $user->isAdmin();
+});
+
 // Percakapan support: hanya pemilik tiket atau admin — private
 Broadcast::channel('support.{ticket}', function ($user, $ticketId) {
     $ticket = SupportTicket::find($ticketId);

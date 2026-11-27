@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\IndonesiaDistrict;
 use App\Models\IndonesiaProvince;
 use App\Models\IndonesiaRegency;
+use App\Models\IndonesiaVillage;
 use App\Models\Service;
 use App\Models\ServiceCoverage;
 use Illuminate\Http\JsonResponse;
@@ -107,18 +108,45 @@ class CoverageController extends Controller
         ]);
     }
 
+    public function villages(string $districtCode): JsonResponse
+    {
+        return response()->json([
+            'data' => IndonesiaVillage::where('district_code', $districtCode)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['code', 'name', 'type']),
+        ]);
+    }
+
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'area_name' => ['required', 'string', 'max:255'],
             'city' => ['nullable', 'string', 'max:255'],
             'district' => ['nullable', 'string', 'max:255'],
             'province' => ['nullable', 'string', 'max:255'],
+            'village_code' => ['nullable', 'digits:10', 'exists:indonesia_villages,code'],
             'service_id' => ['nullable', 'integer', 'exists:services,id'],
             'service_name' => ['nullable', 'string', 'max:255'],
             'status' => ['required', 'in:available,development,unavailable'],
             'notes' => ['nullable', 'string'],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        // Bila aplikasi mobile mengirim desa, ambil hierarki dari master dan
+        // jangan percaya nama wilayah dari klien. Tanpa village_code, data lama
+        // tetap dapat disimpan dan akan ditandai belum dipetakan di Admin web.
+        if (!empty($data['village_code'])) {
+            $village = IndonesiaVillage::with(['district.regency.province'])
+                ->findOrFail($data['village_code']);
+            $data['province_code'] = $village->district->regency->province_code;
+            $data['regency_code'] = $village->district->regency_code;
+            $data['district_code'] = $village->district_code;
+            $data['province'] = $village->district->regency->province->name;
+            $data['city'] = $village->district->regency->name;
+            $data['district'] = $village->district->name;
+        }
+
+        return $data;
     }
 }

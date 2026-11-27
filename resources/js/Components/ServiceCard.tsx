@@ -113,7 +113,7 @@ export function ServiceCard({ service, layoutSize = 'small', className = '' }: S
     return (
         <Link
             href={route("services.show", service.slug)}
-            className={`group relative flex h-full flex-col justify-end overflow-hidden rounded-[18px] border border-navy/10 bg-navy shadow-card transition-shadow duration-300 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white ${variant.root} ${className}`}
+            className={`group relative flex h-full flex-col justify-end overflow-hidden rounded-[18px] border border-navy/10 bg-navy shadow-default transition-shadow duration-300 hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-white ${variant.root} ${className}`}
             aria-label={`Lihat detail layanan ${service.name}`}
         >
             {/* Gambar memenuhi seluruh area kartu */}
@@ -122,8 +122,9 @@ export function ServiceCard({ service, layoutSize = 'small', className = '' }: S
                 alt=""
                 aria-hidden="true"
                 loading="lazy"
+                decoding="async"
                 onError={handleImageError}
-                className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
+                className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.04]"
             />
 
             {/* Overlay navy dari bawah ke atas agar teks selalu terbaca */}
@@ -151,7 +152,7 @@ export function ServiceCard({ service, layoutSize = 'small', className = '' }: S
                     terpisah, jadi seluruh kartu tetap satu kontrol yang benar. */}
                 <span
                     aria-hidden="true"
-                    className={`flex shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/90 text-electric-blue shadow-md backdrop-blur-sm transition-all duration-300 group-hover:scale-105 group-hover:bg-white ${variant.arrowCircle}`}
+                    className={`flex shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/90 text-primary shadow-md backdrop-blur-sm transition-all duration-300 group-hover:scale-105 group-hover:bg-white ${variant.arrowCircle}`}
                 >
                     <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
                 </span>

@@ -217,7 +217,7 @@ export function CustomerServiceFields({
                                 <button
                                     type="button"
                                     onClick={() => setData('technical_info', data.technical_info.filter((_, j) => j !== i))}
-                                    className="rounded-md p-2 text-red-600 hover:bg-red-500/10"
+                                    className="rounded-md p-2 text-danger-fg hover:bg-danger-bg"
                                     aria-label={`Hapus baris ${i + 1}`}
                                 >
                                     <Trash2 className="h-3.5 w-3.5" />

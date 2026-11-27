@@ -133,7 +133,7 @@ export function Footer() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={social.name}
-                    className="flex h-11 w-11 items-center justify-center rounded-full text-white transition-colors hover:bg-tech-blue hover:text-white"
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 hover:text-white"
                 >
                     <social.icon className="h-5 w-5" aria-hidden="true" />
                 </a>
@@ -411,7 +411,7 @@ export function Footer() {
                 Padding mobile lebih rapat; sm ke atas tidak berubah. */}
             <div className="border-t border-white/10">
                 <div className="container-nds flex flex-col items-start gap-1 py-4 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-5">
-                    <p className="leading-relaxed text-white/55">
+                    <p className="leading-relaxed text-white/70">
                         &copy; {year}{" "}
                         <span className="font-medium text-white/80">
                             {settings?.company_name || "Nusantara Digital Solution"}.
@@ -420,7 +420,7 @@ export function Footer() {
                     </p>
                     <Link
                         href={route("privacy")}
-                        className="text-white/55 transition-colors hover:text-electric-light"
+                        className="text-white/70 transition-colors hover:text-electric-light"
                     >
                         Kebijakan Privasi
                     </Link>

@@ -59,7 +59,7 @@ Route::prefix('admin')
         Route::get('/dashboard', [AdminDashboardController::class, 'index']);
 
         // Layanan
-        Route::apiResource('services', AdminServiceController::class);
+        Route::apiResource('services', AdminServiceController::class)->except(['store', 'destroy']);
 
         // Kategori layanan
         Route::get('service-categories', [ServiceCategoryController::class, 'index']);
@@ -71,6 +71,7 @@ Route::prefix('admin')
         Route::get('coverages/regions/provinces', [CoverageController::class, 'provinces']);
         Route::get('coverages/regions/regencies/{provinceCode}', [CoverageController::class, 'regencies']);
         Route::get('coverages/regions/districts/{regencyCode}', [CoverageController::class, 'districts']);
+        Route::get('coverages/regions/villages/{districtCode}', [CoverageController::class, 'villages']);
         Route::apiResource('coverages', CoverageController::class);
 
         // Portofolio proyek
@@ -113,6 +114,9 @@ Route::prefix('admin')
         Route::put('customers/{customer}', [CustomerController::class, 'update']);
         Route::delete('customers/{customer}', [CustomerController::class, 'destroy']);
         Route::post('customers/{customer}/password-link', [CustomerController::class, 'sendPasswordLink']);
+        Route::post('customers/{customer}/reset-password', [CustomerController::class, 'resetPassword']);
+        Route::get('customers/{customer}/sessions', [CustomerController::class, 'sessions']);
+        Route::delete('customers/{customer}/sessions/{session}', [CustomerController::class, 'destroySession']);
         Route::get('registrations', [CustomerController::class, 'registrations']);
         Route::post('registrations/{registration}/approve', [CustomerController::class, 'approveRegistration']);
         Route::post('registrations/{registration}/reject', [CustomerController::class, 'rejectRegistration']);

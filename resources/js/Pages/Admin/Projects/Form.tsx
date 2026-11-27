@@ -1,4 +1,4 @@
-﻿import { Head, Link, useForm } from "@inertiajs/react";
+import { Head, Link, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { ArrowLeft, Save, FolderKanban, Image as ImageIcon } from "lucide-react";
 import AdminLayout from "@/Layouts/AdminLayout";
@@ -8,7 +8,7 @@ import type { ProjectItem } from "@/types";
 export default function ProjectForm({ project }: { project: ProjectItem | null }) {
     const isEdit = !!project;
 
-    const { data, setData, post, put, processing, errors } = useForm({
+    const { data, setData, post, transform, processing, errors } = useForm({
         title: project?.title || "",
         slug: project?.slug || "",
         category: project?.category || "",
@@ -21,9 +21,14 @@ export default function ProjectForm({ project }: { project: ProjectItem | null }
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
+        // PHP hanya mengurai body multipart pada request POST. PUT multipart
+        // membuat seluruh field (termasuk title dan slug) hilang di server,
+        // sehingga update dikirim sebagai POST dengan method spoofing.
         if (isEdit) {
-            put(route("admin.projects.update", project.id), { forceFormData: true });
+            transform((currentData) => ({ ...currentData, _method: "put" }));
+            post(route("admin.projects.update", project.id), { forceFormData: true });
         } else {
+            transform((currentData) => currentData);
             post(route("admin.projects.store"), { forceFormData: true });
         }
     };
@@ -143,7 +148,7 @@ export default function ProjectForm({ project }: { project: ProjectItem | null }
                                     type="checkbox"
                                     checked={data.is_published}
                                     onChange={(e) => setData("is_published", e.target.checked)}
-                                    className="h-4 w-4 rounded text-tech-blue focus:ring-tech-blue"
+                                    className="h-4 w-4 rounded text-tech-blue focus:ring-primary"
                                 />
                                 <span>Tampilkan di halaman website (Published)</span>
                             </label>

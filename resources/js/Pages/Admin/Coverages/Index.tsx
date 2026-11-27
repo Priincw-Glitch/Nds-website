@@ -16,12 +16,14 @@ interface CoverageItem {
     province_code?: string | null;
     regency_code?: string | null;
     district_code?: string | null;
+    village_code?: string | null;
     service_id?: number | null;
     service_name?: string | null;
     status: "available" | "development" | "unavailable";
     notes?: string | null;
     is_active: boolean;
     service?: { id: number; name: string } | null;
+    village?: { code: string; name: string } | null;
 }
 
 interface ServiceOption {
@@ -55,13 +57,17 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
     const [provinceOptions, setProvinceOptions] = useState<RegionOption[] | null>(null);
     const [regencyOptions, setRegencyOptions] = useState<RegionOption[] | null>(null);
     const [districtOptions, setDistrictOptions] = useState<RegionOption[] | null>(null);
+    const [villageOptions, setVillageOptions] = useState<RegionOption[] | null>(null);
     const [loadingRegencies, setLoadingRegencies] = useState(false);
     const [loadingDistricts, setLoadingDistricts] = useState(false);
+    const [loadingVillages, setLoadingVillages] = useState(false);
     const [provinceValue, setProvinceValue] = useState<RegionOption | null>(null);
     const [regencyValue, setRegencyValue] = useState<RegionOption | null>(null);
     const [districtValue, setDistrictValue] = useState<RegionOption | null>(null);
+    const [villageValue, setVillageValue] = useState<RegionOption | null>(null);
     const regencyCache = useRef<Map<string, RegionOption[]>>(new Map());
     const districtCache = useRef<Map<string, RegionOption[]>>(new Map());
+    const villageCache = useRef<Map<string, RegionOption[]>>(new Map());
     const legacyMatch = useRef<CoverageItem | null>(null);
 
     const { data, setData, post, put, processing, errors, reset } = useForm({
@@ -69,6 +75,7 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
         province_code: "",
         regency_code: "",
         district_code: "",
+        village_code: "",
         service_id: "" as number | string,
         service_name: "",
         status: "available" as "available" | "development" | "unavailable",
@@ -114,6 +121,32 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
         };
     }, [data.province_code]);
 
+    // Daftar desa/kelurahan mengikuti kecamatan terpilih (cache per kode).
+    useEffect(() => {
+        if (!data.district_code) return;
+        const cached = villageCache.current.get(data.district_code);
+        if (cached) {
+            setVillageOptions(cached);
+            return;
+        }
+        let alive = true;
+        setLoadingVillages(true);
+        setVillageOptions(null);
+        fetch(route("admin.coverages.regions.villages", data.district_code), {
+            headers: { Accept: "application/json" },
+        })
+            .then((res) => (res.ok ? res.json() : Promise.reject(new Error("gagal memuat"))))
+            .then((list) => {
+                villageCache.current.set(data.district_code, list);
+                if (alive) setVillageOptions(list);
+            })
+            .catch(() => alive && setVillageOptions([]))
+            .finally(() => alive && setLoadingVillages(false));
+        return () => {
+            alive = false;
+        };
+    }, [data.district_code]);
+
     // Daftar kecamatan mengikuti kota/kabupaten terpilih (cache per kode).
     useEffect(() => {
         if (!data.regency_code) return;
@@ -146,28 +179,44 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
         // Reset tingkat di bawahnya agar tidak ada kombinasi lintas wilayah.
         setRegencyValue(null);
         setDistrictValue(null);
+        setVillageValue(null);
         setData("regency_code", "");
         setData("district_code", "");
+        setData("village_code", "");
     };
 
     const changeRegency = (option: RegionOption) => {
         setRegencyValue(option);
         setData("regency_code", option.code);
         setDistrictValue(null);
+        setVillageValue(null);
         setData("district_code", "");
+        setData("village_code", "");
     };
 
     const changeDistrict = (option: RegionOption) => {
         setDistrictValue(option);
         setData("district_code", option.code);
+        setVillageValue(null);
+        setData("village_code", "");
+    };
+
+    const changeVillage = (option: RegionOption) => {
+        setVillageValue(option);
+        setData("village_code", option.code);
+        // Nama area boleh khusus (mis. kawasan industri). Bila masih kosong,
+        // isi dengan nama desa agar Admin tidak mengetik ulang.
+        if (!data.area_name.trim()) setData("area_name", option.name);
     };
 
     const clearRegionValues = () => {
         setProvinceValue(null);
         setRegencyValue(null);
         setDistrictValue(null);
+        setVillageValue(null);
         setRegencyOptions(null);
         setDistrictOptions(null);
+        setVillageOptions(null);
     };
 
     const openEdit = (item: CoverageItem) => {
@@ -177,6 +226,7 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
             province_code: item.province_code || "",
             regency_code: item.regency_code || "",
             district_code: item.district_code || "",
+            village_code: item.village_code || "",
             service_id: item.service_id || "",
             service_name: item.service_name || "",
             status: item.status,
@@ -190,6 +240,7 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
         setProvinceValue(item.province_code ? { code: item.province_code, name: item.province || "" } : null);
         setRegencyValue(item.regency_code ? { code: item.regency_code, name: item.city || "" } : null);
         setDistrictValue(item.district_code ? { code: item.district_code, name: item.district || "" } : null);
+        setVillageValue(item.village_code ? { code: item.village_code, name: item.village?.name || item.area_name } : null);
         legacyMatch.current = item.province_code ? null : item;
     };
 
@@ -297,7 +348,7 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
             <div className="mb-6 rounded-2xl border border-border-soft bg-white p-4 shadow-subtle">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <form onSubmit={handleSearch} className="relative w-full sm:max-w-md">
-                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-body-text/60" />
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
                         <label htmlFor="coverage-search" className="sr-only">
                             Cari nama area, kota, atau kecamatan
                         </label>
@@ -370,7 +421,7 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
                                     <tr>
                                         <td colSpan={4} className="py-12 text-center text-body-text">
                                             <div className="flex flex-col items-center justify-center">
-                                                <MapPin className="h-6 w-6 text-body-text/60" />
+                                                <MapPin className="h-6 w-6 text-slate" />
                                                 <p className="mt-2 text-sm font-semibold text-navy">Belum ada data cakupan wilayah</p>
                                                 <p className="text-xs text-body-text">Tambahkan data melalui formulir di samping.</p>
                                             </div>
@@ -380,8 +431,16 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
                                     coverages.data.map((item) => (
                                         <tr key={item.id}>
                                             <td>
-                                                <p className="font-semibold text-navy">{item.area_name}</p>
+                                                <p className="flex flex-wrap items-center gap-1.5 font-semibold text-navy">
+                                                    {item.area_name}
+                                                    {!item.village_code && (
+                                                        <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-navy">
+                                                            Belum dipetakan
+                                                        </span>
+                                                    )}
+                                                </p>
                                                 <p className="text-xs text-body-text">
+                                                    {item.village ? `${item.village.name}, ` : ""}
                                                     {item.district ? `${item.district}, ` : ""}
                                                     <span className="font-medium text-navy/90">{item.city}</span>
                                                     {item.province ? ` (${item.province})` : ""}
@@ -513,6 +572,19 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
                                 onSelect={changeDistrict}
                             />
 
+                            <RegionCombobox
+                                label="Desa / Kelurahan"
+                                placeholder="Pilih desa/kelurahan"
+                                disabledPlaceholder="Pilih kecamatan dulu"
+                                options={villageOptions}
+                                loading={loadingVillages}
+                                error={errors.village_code}
+                                disabled={!data.district_code}
+                                requiredMark
+                                value={villageValue}
+                                onSelect={changeVillage}
+                            />
+
                             <div>
                                 <label className="label">Layanan Terkait</label>
                                 <select
@@ -568,7 +640,7 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
                                     type="checkbox"
                                     checked={data.is_active}
                                     onChange={(e) => setData("is_active", e.target.checked)}
-                                    className="h-4 w-4 rounded text-tech-blue focus:ring-tech-blue"
+                                    className="h-4 w-4 rounded text-tech-blue focus:ring-primary"
                                 />
                                 <span>Aktif (dipakai pada Cek Jangkauan di Beranda)</span>
                             </label>
@@ -576,7 +648,7 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
                             <div className="pt-2">
                                 <button
                                     type="submit"
-                                    disabled={processing || !data.province_code || !data.regency_code || !data.district_code}
+                                    disabled={processing || !data.province_code || !data.regency_code || !data.district_code || !data.village_code}
                                     className="btn-primary w-full justify-center text-sm py-2.5"
                                 >
                                     {editing ? (

@@ -29,6 +29,7 @@ const statusBadge: Record<string, string> = {
     active: 'badge badge-success',
     pending: 'badge badge-warning',
     suspended: 'badge badge-danger',
+    locked: 'badge badge-danger',
     inactive: 'badge badge-neutral',
 };
 
@@ -36,9 +37,12 @@ export default function CustomersIndex({ customers, filters }: Props) {
     const [search, setSearch] = useState(filters.search ?? '');
     const [showCreate, setShowCreate] = useState(false);
 
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
         email: '',
+        username: '',
+        password: '',
+        password_confirmation: '',
         phone: '',
         status: 'active',
         address: '',
@@ -63,13 +67,7 @@ export default function CustomersIndex({ customers, filters }: Props) {
         post(route('admin.customers.store'), {
             onSuccess: () => {
                 setShowCreate(false);
-                setData('name', '');
-                setData('email', '');
-                setData('phone', '');
-                setData('address', '');
-                setData('city', '');
-                setData('province', '');
-                setData('postal_code', '');
+                reset();
             },
         });
     };
@@ -127,15 +125,50 @@ export default function CustomersIndex({ customers, filters }: Props) {
                             {errors.email && <p className="form-error">{errors.email}</p>}
                         </div>
                         <div>
-                            <label className="label">Nomor Telepon *</label>
-                            <input value={data.phone} onChange={(e) => setData('phone', e.target.value)} className="input" required />
+                            <label className="label">Username *</label>
+                            <input
+                                value={data.username}
+                                onChange={(e) => setData('username', e.target.value)}
+                                className="input"
+                                required
+                                autoComplete="off"
+                            />
+                            {errors.username && <p className="form-error">{errors.username}</p>}
+                            <p className="form-hint">Dipakai untuk login bersama email. Huruf, angka, titik, dan garis bawah.</p>
+                        </div>
+                        <div>
+                            <label className="label">Nomor Telepon</label>
+                            <input value={data.phone} onChange={(e) => setData('phone', e.target.value)} className="input" />
                             {errors.phone && <p className="form-error">{errors.phone}</p>}
+                        </div>
+                        <div>
+                            <label className="label">Password Awal *</label>
+                            <input
+                                type="password"
+                                value={data.password}
+                                onChange={(e) => setData('password', e.target.value)}
+                                className="input"
+                                required
+                                autoComplete="new-password"
+                            />
+                            {errors.password && <p className="form-error">{errors.password}</p>}
+                        </div>
+                        <div>
+                            <label className="label">Ulangi Password Awal *</label>
+                            <input
+                                type="password"
+                                value={data.password_confirmation}
+                                onChange={(e) => setData('password_confirmation', e.target.value)}
+                                className="input"
+                                required
+                                autoComplete="new-password"
+                            />
                         </div>
                         <div>
                             <label className="label">Status Akun *</label>
                             <select value={data.status} onChange={(e) => setData('status', e.target.value)} className="input">
                                 <option value="active">Aktif (bisa langsung login)</option>
-                                <option value="pending">Menunggu Persetujuan</option>
+                                <option value="inactive">Nonaktif (tidak bisa login)</option>
                             </select>
                         </div>
                         <div className="sm:col-span-2">
@@ -152,8 +185,8 @@ export default function CustomersIndex({ customers, filters }: Props) {
                         </div>
                     </div>
                     <p className="mt-4 text-xs text-body-text">
-                        Pelanggan membuat kata sandinya sendiri lewat tautan reset sekali pakai yang dikirim ke email
-                        setelah akun tersimpan.
+                        Role otomatis <span className="font-semibold text-navy">customer</span>. Sampaikan password awal
+                        kepada pelanggan melalui kanal yang aman; pelanggan tidak wajib menggantinya saat login pertama.
                     </p>
                     <div className="mt-4 flex gap-2">
                         <button type="submit" disabled={processing} className="btn-primary text-xs">

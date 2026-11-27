@@ -80,8 +80,8 @@ export function SupportComposer({
     return (
         <form onSubmit={submit} className="space-y-3">
             {Object.keys(errors).length > 0 && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50/90 p-3 text-xs text-red-900">
-                    <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+                <div className="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-xs text-danger-fg">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-danger-fg" />
                     <div>
                         {Object.entries(errors).map(([key, message]) => (
                             <p key={key}>{friendlyError(key, message)}</p>
@@ -110,7 +110,7 @@ export function SupportComposer({
                             <button
                                 type="button"
                                 onClick={() => setData('attachments', data.attachments.filter((_, j) => j !== i))}
-                                className="text-red-700 hover:text-red-900"
+                                className="text-danger-fg hover:text-danger-fg"
                                 aria-label={`Hapus ${file.name}`}
                             >
                                 <X className="h-3 w-3" />

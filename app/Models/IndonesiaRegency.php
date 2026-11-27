@@ -12,7 +12,11 @@ class IndonesiaRegency extends Model
     protected $keyType = 'string';
     public $timestamps = false;
 
-    protected $fillable = ['code', 'province_code', 'name'];
+    protected $fillable = ['code', 'province_code', 'name', 'type', 'is_active', 'source', 'source_version'];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
 
     public function province(): BelongsTo
     {
@@ -25,8 +29,8 @@ class IndonesiaRegency extends Model
     }
 
     /** "Kota X" → kota; "Kabupaten X" / lainnya → kabupaten. */
-    public function getTypeAttribute(): string
+    public function getTypeAttribute(?string $value): string
     {
-        return str_starts_with($this->name, 'Kota ') ? 'kota' : 'kabupaten';
+        return $value ?: (str_starts_with($this->name, 'Kota ') ? 'kota' : 'kabupaten');
     }
 }

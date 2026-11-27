@@ -8,7 +8,7 @@ import { withFrontendLayout } from "@/utils/layout";
 function NotFound() {
     return (
         <>
-            <Seo title="404 — Halaman Tidak Ditemukan" description="Halaman yang Anda tuju tidak tersedia atau telah dipindahkan." noindex />
+            <Seo title="404: Halaman Tidak Ditemukan" description="Halaman yang Anda tuju tidak tersedia atau telah dipindahkan." noindex />
 
             <section className="flex min-h-[72vh] items-center justify-center bg-light-gray py-24">
                 <div className="container-nds max-w-xl text-center">
@@ -30,7 +30,7 @@ function NotFound() {
                             <Button asChild variant="secondary" size="default" className="font-semibold">
                                 <Link href={route("contact")}>
                                     <MessageSquare className="h-4 w-4" />
-                                    <span>Pusat Bantuan & Kontak</span>
+                                    <span>Hubungi Kami</span>
                                 </Link>
                             </Button>
                         </div>

@@ -33,8 +33,8 @@ export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
 function ErrorFallback({ message }: { message: string }) {
     return (
         <div className="flex min-h-screen items-center justify-center bg-light-gray p-6">
-            <div className="w-full max-w-md rounded-2xl border border-border-soft bg-white p-8 text-center shadow-card">
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
+            <div className="w-full max-w-md rounded-2xl border border-border-soft bg-white p-8 text-center shadow-default">
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-danger-bg">
                     <AlertCircle className="h-6 w-6 text-crimson" />
                 </div>
                 <h1 className="text-lg font-bold text-navy">Terjadi kesalahan pada halaman ini</h1>
@@ -85,7 +85,7 @@ export function recoverFromUncaughtError(error: unknown): void {
     overlay.setAttribute("data-nds-recovery", "");
 
     const card = document.createElement("div");
-    card.className = "w-full max-w-md rounded-2xl border border-border-soft bg-white p-8 text-center shadow-card";
+    card.className = "w-full max-w-md rounded-2xl border border-border-soft bg-white p-8 text-center shadow-default";
 
     const title = document.createElement("h1");
     title.className = "text-lg font-bold text-navy";

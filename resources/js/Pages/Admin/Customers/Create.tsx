@@ -51,6 +51,9 @@ export default function CustomerCreate({ promos, nextCustomerCode }: Props) {
     const { data, setData, post, processing, errors } = useForm({
         name: '',
         email: '',
+        username: '',
+        password: '',
+        password_confirmation: '',
         phone: '',
         address: '',
         city: '',
@@ -110,16 +113,53 @@ export default function CustomerCreate({ promos, nextCustomerCode }: Props) {
                             <p className="form-hint">Email reset password & notifikasi dikirim ke sini.</p>
                         </div>
                         <div>
+                            <label className="label" htmlFor="c-username">Username</label>
+                            <input
+                                id="c-username"
+                                value={data.username}
+                                onChange={(e) => setData('username', e.target.value)}
+                                className="input text-sm"
+                                required
+                                autoComplete="off"
+                            />
+                            {errors.username && <p className="form-error">{errors.username}</p>}
+                            <p className="form-hint">Bisa dipakai untuk login selain email.</p>
+                        </div>
+                        <div>
                             <label className="label" htmlFor="c-phone">Nomor Telepon</label>
                             <input
                                 id="c-phone"
                                 value={data.phone}
                                 onChange={(e) => setData('phone', e.target.value)}
                                 className="input text-sm"
-                                required
                                 autoComplete="off"
                             />
                             {errors.phone && <p className="form-error">{errors.phone}</p>}
+                        </div>
+                        <div>
+                            <label className="label" htmlFor="c-password">Password Awal</label>
+                            <input
+                                id="c-password"
+                                type="password"
+                                value={data.password}
+                                onChange={(e) => setData('password', e.target.value)}
+                                className="input text-sm"
+                                required
+                                autoComplete="new-password"
+                            />
+                            {errors.password && <p className="form-error">{errors.password}</p>}
+                        </div>
+                        <div>
+                            <label className="label" htmlFor="c-password-confirm">Ulangi Password Awal</label>
+                            <input
+                                id="c-password-confirm"
+                                type="password"
+                                value={data.password_confirmation}
+                                onChange={(e) => setData('password_confirmation', e.target.value)}
+                                className="input text-sm"
+                                required
+                                autoComplete="new-password"
+                            />
                         </div>
                         <div className="sm:col-span-2">
                             <label className="label" htmlFor="c-address">Alamat Lengkap</label>
@@ -168,9 +208,7 @@ export default function CustomerCreate({ promos, nextCustomerCode }: Props) {
                                 className="input text-sm"
                             >
                                 <option value="active">Aktif</option>
-                                <option value="pending">Menunggu</option>
                                 <option value="inactive">Tidak Aktif</option>
-                                <option value="suspended">Ditangguhkan</option>
                             </select>
                             {errors.status && <p className="form-error">{errors.status}</p>}
                         </div>
@@ -184,11 +222,11 @@ export default function CustomerCreate({ promos, nextCustomerCode }: Props) {
                             <p className="form-hint">ID ini sudah dipasti unik oleh server.</p>
                         </div>
                         <div>
-                            <label className="label">Password Awal</label>
-                            <p className="rounded-lg border border-border-soft bg-light-gray px-3 py-2 text-xs text-body-text">
-                                Dibuat otomatis & tampil sekali setelah akun dibuat.
+                            <label className="label">Role Akun</label>
+                            <p className="rounded-lg border border-border-soft bg-light-gray px-3 py-2 text-xs font-semibold text-navy">
+                                customer
                             </p>
-                            <p className="form-hint">.getPassword tidak pernah ditampilkan lagi; customer bisa reset lewat email.</p>
+                            <p className="form-hint">Role ditentukan otomatis oleh sistem dan tidak dapat diubah dari form ini.</p>
                         </div>
                     </div>
                 </section>
@@ -301,7 +339,7 @@ export default function CustomerCreate({ promos, nextCustomerCode }: Props) {
                     <div className="flex items-center justify-end gap-3">
                         <p className="text-xs text-body-text">
                             <UserPlus className="mr-1 inline h-3.5 w-3.5" />
-                            Customer hanya bisa login dengan email aktif di atas.
+                            Customer dapat login dengan email atau username di atas.
                         </p>
                         <button type="submit" disabled={processing} className="btn-primary text-xs">
                             {processing ? 'Menyimpan...' : 'Buat Customer'}

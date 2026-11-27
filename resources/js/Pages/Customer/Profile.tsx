@@ -23,16 +23,19 @@ interface Props {
         created_at: string;
         customer_profile: (CustomerProfileInfo & { customer_code?: string | null }) | null;
     };
+    canChangePassword: boolean;
+    passwordChangeAvailableAt: string | null;
 }
 
 const statusBadge: Record<string, string> = {
     active: 'badge badge-success',
     pending: 'badge badge-warning',
     suspended: 'badge badge-danger',
+    locked: 'badge badge-danger',
     inactive: 'badge badge-neutral',
 };
 
-export default function Profile({ user }: Props) {
+export default function Profile({ user, canChangePassword, passwordChangeAvailableAt }: Props) {
     // Customer ID disimpan di database (bukan dihitung dari id akun).
     const customerId = user.customer_profile?.customer_code ?? `USER${String(user.id).padStart(3, '0')}`;
 
@@ -86,9 +89,9 @@ export default function Profile({ user }: Props) {
             <Head title="My Profile | NDS Customer Portal" />
 
             {Object.keys(errors).length > 0 && (
-                <div className="mb-6 rounded-lg border border-red-200 bg-red-50/90 p-4 text-sm text-red-900">
+                <div className="mb-6 rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-fg">
                     <div className="flex items-start gap-2.5">
-                        <AlertCircle className="h-5 w-5 shrink-0 text-red-600" />
+                        <AlertCircle className="h-5 w-5 shrink-0 text-danger-fg" />
                         <div>
                             {Object.entries(errors).map(([key, message]) => (
                                 <p key={key}>{message}</p>
@@ -98,9 +101,9 @@ export default function Profile({ user }: Props) {
                 </div>
             )}
             {Object.keys(passwordErrors).length > 0 && (
-                <div className="mb-6 rounded-lg border border-red-200 bg-red-50/90 p-4 text-sm text-red-900">
+                <div className="mb-6 rounded-lg border border-danger-border bg-danger-bg p-4 text-sm text-danger-fg">
                     <div className="flex items-start gap-2.5">
-                        <AlertCircle className="h-5 w-5 shrink-0 text-red-600" />
+                        <AlertCircle className="h-5 w-5 shrink-0 text-danger-fg" />
                         <div>
                             {Object.entries(passwordErrors).map(([key, message]) => (
                                 <p key={key}>{message}</p>
@@ -246,19 +249,35 @@ export default function Profile({ user }: Props) {
                             <KeyRound className="h-4 w-4 text-tech-blue" />
                             Ganti Password
                         </h2>
+
+                        {!canChangePassword && passwordChangeAvailableAt && (
+                            <div className="mt-3 rounded-lg border border-warning-border bg-warning-bg px-3.5 py-3 text-xs text-warning-fg">
+                                Perubahan password belum tersedia saat ini. Anda dapat mengajukan perubahan password kembali
+                                pada{' '}
+                                <span className="font-semibold">
+                                    {new Date(passwordChangeAvailableAt).toLocaleDateString('id-ID', {
+                                        day: 'numeric',
+                                        month: 'long',
+                                        year: 'numeric',
+                                    })}
+                                </span>
+                                .
+                            </div>
+                        )}
+
                         <div className="space-y-4 pt-2">
                             <div>
                                 <label htmlFor="current_password" className="label">
                                     Password Saat Ini *
-                                </label>
-                                <input
-                                    id="current_password"
-                                    type="password"
-                                    value={passwordData.current_password}
-                                    onChange={(e) => setPasswordData('current_password', e.target.value)}
-                                    className="input"
-                                    required
-                                />
+                                </label>                                    <input
+                                        id="current_password"
+                                        type="password"
+                                        value={passwordData.current_password}
+                                        onChange={(e) => setPasswordData('current_password', e.target.value)}
+                                        className="input"
+                                        required
+                                        disabled={!canChangePassword}
+                                    />
                                 {passwordErrors.current_password && (
                                     <p className="form-error">{passwordErrors.current_password}</p>
                                 )}
@@ -267,16 +286,16 @@ export default function Profile({ user }: Props) {
                                 <div>
                                     <label htmlFor="password" className="label">
                                         Password Baru *
-                                    </label>
-                                    <input
-                                        id="password"
-                                        type="password"
-                                        value={passwordData.password}
-                                        onChange={(e) => setPasswordData('password', e.target.value)}
-                                        className="input"
-                                        placeholder="Minimal 8 karakter"
-                                        required
-                                    />
+                                    </label>                                        <input
+                                            id="password"
+                                            type="password"
+                                            value={passwordData.password}
+                                            onChange={(e) => setPasswordData('password', e.target.value)}
+                                            className="input"
+                                            placeholder="Minimal 8 karakter"
+                                            required
+                                            disabled={!canChangePassword}
+                                        />
                                 </div>
                                 <div>
                                     <label htmlFor="password_confirmation" className="label">
@@ -289,14 +308,22 @@ export default function Profile({ user }: Props) {
                                         onChange={(e) => setPasswordData('password_confirmation', e.target.value)}
                                         className="input"
                                         required
+                                        disabled={!canChangePassword}
                                     />
                                 </div>
                             </div>
                             {passwordErrors.password && <p className="form-error">{passwordErrors.password}</p>}
-                            <button type="submit" disabled={passwordProcessing} className="btn-primary text-xs">
+                            <button
+                                type="submit"
+                                disabled={passwordProcessing || !canChangePassword}
+                                className="btn-primary text-xs disabled:cursor-not-allowed disabled:opacity-60"
+                            >
                                 <Save className="h-3.5 w-3.5" />
                                 <span>{passwordProcessing ? 'Menyimpan...' : 'Simpan Password Baru'}</span>
                             </button>
+                            <p className="text-[11px] text-body-text/70">
+                                Setelah password berubah, seluruh perangkat dan sesi mobile akan dikeluarkan.
+                            </p>
                         </div>
                     </form>
 

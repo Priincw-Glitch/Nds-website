@@ -30,3 +30,7 @@ all_responsiveness_report.json
 /storage/framework/cache/*
 /storage/framework/sessions/*
 /storage/framework/views/*
+.tmp-check/
+.tmp-hero-verify/
+**/__pycache__/
+*.pyc

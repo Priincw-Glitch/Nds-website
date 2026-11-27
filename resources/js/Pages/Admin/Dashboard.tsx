@@ -1,4 +1,4 @@
-﻿import { Head, Link } from "@inertiajs/react";
+import { Head, Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import {
     Server,
@@ -152,7 +152,7 @@ export default function AdminDashboard({
                     <Link
                         key={card.label}
                         href={card.href}
-                        className="group relative rounded-2xl border border-border-soft bg-white p-5 transition-all duration-300 hover:-translate-y-1 hover:border-tech-blue/40 hover:shadow-card-hover"
+                        className="group relative rounded-2xl border border-border-soft bg-white p-5 transition-all duration-300 hover:-translate-y-1 hover:border-tech-blue/40 hover:shadow-elevated"
                     >
                         <div className="flex items-start justify-between">
                             <div>
@@ -229,7 +229,7 @@ export default function AdminDashboard({
                                         </div>
                                     </div>
                                     <div className="ml-4 flex shrink-0 items-center gap-1 text-[11px] text-body-text">
-                                        <Clock className="h-3 w-3 text-body-text/60" />
+                                        <Clock className="h-3 w-3 text-slate" />
                                         <span>
                                             {new Date(msg.created_at).toLocaleDateString("id-ID", {
                                                 day: "numeric",

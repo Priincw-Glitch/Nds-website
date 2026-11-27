@@ -89,6 +89,7 @@ export interface PromoItem {
     slug: string;
     description?: string | null;
     image?: string | null;
+    promo_category_id?: number | null;
     service_category_id?: number | null;
     category?: { id: number; name: string; slug: string } | null;
     discount_type?: "none" | "percentage" | "fixed" | "special_price";
@@ -105,6 +106,17 @@ export interface PromoItem {
     is_featured?: boolean;
     sort_order?: number;
     computed_status?: "active" | "scheduled" | "expired" | "inactive";
+    created_at?: string;
+    updated_at?: string;
+}
+
+export interface PromoCategoryItem {
+    id: number;
+    name: string;
+    slug: string;
+    description?: string | null;
+    sort_order?: number;
+    promos_count?: number;
     created_at?: string;
     updated_at?: string;
 }

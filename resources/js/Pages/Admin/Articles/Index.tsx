@@ -1,4 +1,4 @@
-﻿import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { useState } from "react";
 import { Plus, Search, Pencil, Newspaper, Filter, CalendarDays, Tags } from "lucide-react";
@@ -49,7 +49,7 @@ export default function ArticlesIndex({ articles, categories, filters }: Props) 
             <div className="mb-6 rounded-2xl border border-border-soft bg-white p-4 shadow-subtle">
                 <form onSubmit={search} className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <div className="relative flex-1">
-                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-body-text/60" />
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
                         <label htmlFor="article-search" className="sr-only">
                             Cari artikel
                         </label>
@@ -129,7 +129,7 @@ export default function ArticlesIndex({ articles, categories, filters }: Props) 
                                     </td>
                                     <td>
                                         <span className="inline-flex items-center gap-1.5 text-xs text-body-text">
-                                            <CalendarDays className="h-3.5 w-3.5 text-body-text/60" />
+                                            <CalendarDays className="h-3.5 w-3.5 text-slate" />
                                             {a.published_at
                                                 ? new Date(a.published_at).toLocaleDateString("id-ID", {
                                                       day: "numeric",

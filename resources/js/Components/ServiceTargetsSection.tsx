@@ -16,28 +16,33 @@ const slaVariations = [
     {
         unit: "Detik",
         title: "Maksimal Respon Chat",
-        description: "Respons cepat melalui layanan chat NDS.",
+        description: "Waktu respons maksimal untuk chat.",
     },
     {
         unit: "Detik",
-        title: "Maksimal Respon Telp",
-        description: "Respons cepat melalui layanan telepon NDS.",
+        title: "Maksimal Respon Telepon",
+        description: "Waktu respons maksimal untuk panggilan telepon.",
     },
     {
         unit: "Menit",
         title: "Maksimal Respon Tiket",
-        description: "Penanganan laporan melalui sistem tiket NDS.",
+        description: "Waktu respons maksimal untuk laporan melalui tiket.",
     },
     {
         unit: "Menit",
         title: "Maksimal Ganti Hardware",
-        description:
-            "Tindakan cepat penggantian perangkat keras jaringan bila terjadi kerusakan fatal.",
+        description: "Penggantian perangkat jaringan jika terjadi kerusakan fatal.",
     },
 ];
 
 const tallestVariation = slaVariations.reduce((tallest, current) =>
     current.description.length > tallest.description.length ? current : tallest
+);
+
+// Tampilkan jaminan utama (59 menit ganti hardware) lebih dulu, lalu rotasi berjalan.
+const INITIAL_VARIATION_INDEX = Math.max(
+    0,
+    slaVariations.findIndex((variation) => variation.title === "Maksimal Ganti Hardware")
 );
 
 // Siklus 1,9 detik: transisi keluar 0,25 s + masuk 0,3 s, sisanya jeda baca.
@@ -73,7 +78,7 @@ const StaticSlaNumber = memo(function StaticSlaNumber() {
 
 export function ServiceTargetsSection() {
     const rootRef = useRef<HTMLElement | null>(null);
-    const [activeIndex, setActiveIndex] = useState(0);
+    const [activeIndex, setActiveIndex] = useState(INITIAL_VARIATION_INDEX);
     const [isHovered, setIsHovered] = useState(false);
     const [isInView, setIsInView] = useState(false);
     const prefersReducedMotion = useReducedMotion();

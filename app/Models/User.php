@@ -3,9 +3,11 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\UserSessionManager;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -21,11 +23,23 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'username',
         'password',
         'role',
         'phone',
         'avatar',
         'status',
+        'last_self_password_change_at',
+        'last_admin_password_reset_at',
+        'last_admin_password_reset_by',
+        'locked_at',
+        'lock_reason_code',
+        'lock_reason',
+        'lock_note',
+        'status_changed_at',
+        'status_changed_by',
+        'last_login_at',
+        'last_login_ip',
     ];
 
     /**
@@ -48,6 +62,11 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'last_self_password_change_at' => 'datetime',
+            'last_admin_password_reset_at' => 'datetime',
+            'locked_at' => 'datetime',
+            'status_changed_at' => 'datetime',
+            'last_login_at' => 'datetime',
         ];
     }
 
@@ -73,6 +92,72 @@ class User extends Authenticatable
     public function isActive(): bool
     {
         return $this->status === 'active';
+    }
+
+    public function isLocked(): bool
+    {
+        return $this->status === 'locked';
+    }
+
+    public function isInactive(): bool
+    {
+        return $this->status === 'inactive';
+    }
+
+    /**
+     * Hanya akun aktif dengan role yang dikenal yang boleh masuk. Status admin
+     * tidak diperiksa di middleware agar kesalahan konfigurasi tidak mengunci
+     * seluruh Admin Panel, tetapi login tetap mensyaratkan akun aktif.
+     */
+    public function canLogin(): bool
+    {
+        return $this->isActive() && in_array($this->role, ['admin', 'customer'], true);
+    }
+
+    /**
+     * Tanggal perubahan password mandiri berikutnya, atau null bila belum
+     * pernah mengubah sendiri (langsung boleh).
+     */
+    public function selfPasswordChangeAvailableAt(): ?Carbon
+    {
+        return $this->last_self_password_change_at?->copy()->addDays(30);
+    }
+
+    public function canChangeOwnPassword(): bool
+    {
+        $availableAt = $this->selfPasswordChangeAvailableAt();
+
+        return $availableAt === null || $availableAt->isPast();
+    }
+
+    public function terminateAllSessions(): int
+    {
+        return UserSessionManager::terminateAll($this);
+    }
+
+    public function revokeAllTokens(): int
+    {
+        return $this->tokens()->delete();
+    }
+
+    /**
+     * Sesi web dan token mobile adalah dua mekanisme terpisah; keduanya harus
+     * diakhiri saat password berubah atau akun dikunci.
+     */
+    public function terminateAllAuthentication(): void
+    {
+        $this->terminateAllSessions();
+        $this->revokeAllTokens();
+    }
+
+    public function accountLockEvents()
+    {
+        return $this->hasMany(AccountLockEvent::class)->latest();
+    }
+
+    public function lastAdminPasswordResetBy()
+    {
+        return $this->belongsTo(User::class, 'last_admin_password_reset_by');
     }
 
     /**
@@ -137,5 +222,13 @@ class User extends Authenticatable
     public function activityLogs()
     {
         return $this->hasMany(ActivityLog::class);
+    }
+
+    /**
+     * Aktivitas yang dilakukan pengguna ini sebagai admin.
+     */
+    public function performedActivities()
+    {
+        return $this->hasMany(ActivityLog::class, 'actor_id');
     }
 }

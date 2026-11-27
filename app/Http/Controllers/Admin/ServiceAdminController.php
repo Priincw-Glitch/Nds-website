@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -31,14 +30,22 @@ class ServiceAdminController extends Controller
 
     public function index(Request $request): Response
     {
-        $query = Service::query();
+        $query = Service::fixed();
 
         if ($request->filled('q')) {
             $q = $request->input('q');
             $query->where(fn ($builder) => $builder->where('name', 'like', "%{$q}%")->orWhere('slug', 'like', "%{$q}%"));
         }
 
-        $services = $query->orderBy('sort_order')->orderBy('name')->paginate(10)->withQueryString();
+        $services = $query
+            ->select([
+                'id', 'name', 'slug', 'short_description',
+                'is_published', 'sort_order', 'hero_background_image',
+            ])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->paginate(10)
+            ->withQueryString();
 
         return Inertia::render('Admin/Services/Index', [
             'services' => $services,
@@ -46,58 +53,17 @@ class ServiceAdminController extends Controller
         ]);
     }
 
-    public function create(): Response
-    {
-        return Inertia::render('Admin/Services/Form', ['service' => null]);
-    }
-
-    public function store(StoreServiceRequest $request): RedirectResponse
-    {
-        $data = $this->guardHeroFields($request, $request->validated());
-
-        $data['slug'] = $this->uniqueSlug($data['name']);
-        $data['is_published'] = $request->boolean('is_published');
-        $data['sort_order'] = $data['sort_order'] ?? 0;
-
-        if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('services', 'public');
-        }
-
-        $newHeroPath = null;
-
-        if ($request->hasFile('hero_background_image')) {
-            $newHeroPath = $request->file('hero_background_image')->store('services-bg', 'public');
-
-            if (! $newHeroPath) {
-                return back()->withInput()->withErrors(['hero_background_image' => self::HERO_UPLOAD_FAILED]);
-            }
-
-            $data['hero_background_image'] = $newHeroPath;
-        }
-
-        try {
-            Service::create($data);
-        } catch (Throwable $e) {
-            if ($newHeroPath) {
-                Storage::disk('public')->delete($newHeroPath);
-            }
-            report($e);
-
-            return back()->withInput()->with('error', self::SAVE_FAILED);
-        }
-
-        Cache::forget('home_data');
-
-        return redirect()->route('admin.services.index')->with('success', 'Layanan berhasil ditambahkan.');
-    }
-
     public function edit(Service $service): Response
     {
+        $this->ensureFixedService($service);
+
         return Inertia::render('Admin/Services/Form', ['service' => $service]);
     }
 
     public function update(StoreServiceRequest $request, Service $service): RedirectResponse
     {
+        $this->ensureFixedService($service);
+
         $data = $this->guardHeroFields($request, $request->validated());
 
         // Slug tidak ikut berubah agar URL halaman layanan tetap stabil.
@@ -151,38 +117,9 @@ class ServiceAdminController extends Controller
         return redirect()->route('admin.services.index')->with('success', 'Layanan berhasil diperbarui.');
     }
 
-    public function destroy(Service $service): RedirectResponse
+    private function ensureFixedService(Service $service): void
     {
-        // Relasi layanan pelanggan memakai cascade di database: menghapus layanan
-        // akan ikut menghapus data langganan pelanggan. Tolak sebelum terjadi.
-        if ($service->customerServices()->exists() || $service->customerRegistrations()->exists()) {
-            return redirect()->route('admin.services.index')
-                ->with('error', 'Layanan ini masih terhubung dengan data layanan pelanggan atau pendaftaran. Lepaskan relasinya terlebih dahulu sebelum menghapus.');
-        }
-
-        $imagePath = $service->image;
-        $heroPath = $service->hero_background_image;
-
-        try {
-            DB::transaction(fn () => $service->delete());
-        } catch (Throwable $e) {
-            report($e);
-
-            return redirect()->route('admin.services.index')
-                ->with('error', 'Layanan gagal dihapus. Gambar layanan masih tersimpan; silakan coba lagi.');
-        }
-
-        // File hanya dihapus setelah record benar-benar hilang dari database.
-        if ($imagePath) {
-            Storage::disk('public')->delete($imagePath);
-        }
-        if ($heroPath) {
-            Storage::disk('public')->delete($heroPath);
-        }
-
-        Cache::forget('home_data');
-
-        return redirect()->route('admin.services.index')->with('success', 'Layanan berhasil dihapus.');
+        abort_unless($service->isFixed(), 404);
     }
 
     /**
@@ -200,22 +137,5 @@ class ServiceAdminController extends Controller
         }
 
         return $data;
-    }
-
-    /**
-     * Slug unik dari nama layanan; dipakai saat membuat layanan baru.
-     */
-    private function uniqueSlug(string $name): string
-    {
-        $base = Str::slug($name) ?: 'layanan';
-        $slug = $base;
-        $suffix = 2;
-
-        while (Service::where('slug', $slug)->exists()) {
-            $slug = "{$base}-{$suffix}";
-            $suffix++;
-        }
-
-        return $slug;
     }
 }

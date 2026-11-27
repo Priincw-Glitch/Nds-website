@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\IndonesiaDistrict;
 use App\Models\IndonesiaProvince;
 use App\Models\IndonesiaRegency;
+use App\Models\IndonesiaVillage;
 use App\Models\Service;
 use App\Models\ServiceCoverage;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +20,7 @@ class CoverageAdminController extends Controller
 {
     public function index(Request $request): Response
     {
-        $query = ServiceCoverage::with('service');
+        $query = ServiceCoverage::with(['service', 'village:code,name']);
 
         if ($request->filled('q')) {
             $query->searchLocation($request->input('q'));
@@ -76,6 +77,18 @@ class CoverageAdminController extends Controller
         );
     }
 
+    public function villages(string $districtCode): JsonResponse
+    {
+        abort_unless(IndonesiaDistrict::where('code', $districtCode)->exists(), 404);
+
+        return response()->json(
+            IndonesiaVillage::where('district_code', $districtCode)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['code', 'name', 'type'])
+        );
+    }
+
     /* ------------------------------------------------------------------
      |  CRUD Cakupan Wilayah
      ------------------------------------------------------------------ */
@@ -121,10 +134,11 @@ class CoverageAdminController extends Controller
     private function validateCoverage(Request $request): array
     {
         $data = $request->validate([
-            'area_name'     => 'required|string|max:255',
+            'area_name'     => 'nullable|string|max:255',
             'province_code' => 'required|digits:2|exists:indonesia_provinces,code',
             'regency_code'  => 'required|digits:4|exists:indonesia_regencies,code',
             'district_code' => 'required|digits:6|exists:indonesia_districts,code',
+            'village_code'  => 'required|digits:10|exists:indonesia_villages,code',
             'service_id'    => 'nullable|exists:services,id',
             'service_name'  => 'nullable|string|max:255',
             'status'        => 'required|in:available,development,unavailable',
@@ -134,6 +148,7 @@ class CoverageAdminController extends Controller
 
         $regency  = IndonesiaRegency::find($data['regency_code']);
         $district = IndonesiaDistrict::find($data['district_code']);
+        $village  = IndonesiaVillage::find($data['village_code']);
 
         // Relasi wilayah divalidasi di backend: kecamatan harus milik
         // kota/kabupaten yang dipilih, kota/kabupaten milik provinsinya.
@@ -147,10 +162,16 @@ class CoverageAdminController extends Controller
                 'district_code' => 'Kecamatan yang dipilih tidak berada di kota/kabupaten tersebut.',
             ]);
         }
+        if ($village->district_code !== $data['district_code']) {
+            throw ValidationException::withMessages([
+                'village_code' => 'Desa/Kelurahan yang dipilih tidak berada di kecamatan tersebut.',
+            ]);
+        }
 
         $data['province'] = IndonesiaProvince::find($data['province_code'])->name;
         $data['city']     = $regency->name;
         $data['district'] = $district->name;
+        $data['area_name'] = trim((string) ($data['area_name'] ?? '')) ?: $village->name;
 
         // Jika service_id dipilih dan service_name kosong, otomatis isi nama service
         if (!empty($data['service_id']) && empty($data['service_name'])) {

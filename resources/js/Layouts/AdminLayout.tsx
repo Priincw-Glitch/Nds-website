@@ -23,6 +23,7 @@ import {
     Users,
     Wrench,
     ChevronRight,
+    History,
     PanelLeftClose,
     PanelLeftOpen,
     PanelBottom,
@@ -123,6 +124,7 @@ export default function AdminLayout({ children, title }: { children: ReactNode; 
             items: [
                 { label: "Data Pelanggan", href: route("admin.customers.index"), icon: Users },
                 { label: "Layanan Pelanggan", href: route("admin.customer-services.index"), icon: Wrench },
+                { label: "Riwayat Aktivitas", href: route("admin.activity-logs.index"), icon: History },
             ],
         },
         {
@@ -185,7 +187,7 @@ export default function AdminLayout({ children, title }: { children: ReactNode; 
                     {navGroups.map((group) => (
                         <div key={group.title}>
                             <div aria-hidden="true" className={`mx-1 border-t border-white/10 ${collapsed ? "hidden lg:block" : "hidden"}`} />
-                            <p className={`px-3 text-[11px] font-semibold uppercase tracking-wider text-white/40 ${collapsed ? "lg:hidden" : ""}`}>
+                            <p className={`px-3 text-[11px] font-semibold uppercase tracking-wider text-white/70 ${collapsed ? "lg:hidden" : ""}`}>
                                 {group.title}
                             </p>
                             <nav className="mt-2 space-y-1">
@@ -349,15 +351,15 @@ export default function AdminLayout({ children, title }: { children: ReactNode; 
                 {/* Page Main Content */}
                 <main className="flex-1 p-4 sm:p-6 lg:p-8">
                     {flash?.success && !dismissFlash && (
-                        <div className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/90 p-4 text-emerald-900 shadow-xs">
+                        <div className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-success-border bg-success-bg p-4 text-success-fg shadow-xs">
                             <div className="flex items-center gap-2.5">
-                                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                                <CheckCircle2 className="h-5 w-5 shrink-0 text-success-fg" />
                                 <p className="text-sm font-medium">{flash.success}</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setDismissFlash(true)}
-                                className="text-emerald-700 hover:text-emerald-900"
+                                className="text-success-fg hover:text-navy"
                                 aria-label="Tutup notifikasi"
                             >
                                 <X className="h-4 w-4" />
@@ -365,15 +367,15 @@ export default function AdminLayout({ children, title }: { children: ReactNode; 
                         </div>
                     )}
                     {flash?.error && !dismissFlash && (
-                        <div className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50/90 p-4 text-red-900 shadow-xs">
+                        <div className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-danger-border bg-danger-bg p-4 text-danger-fg shadow-xs">
                             <div className="flex items-center gap-2.5">
-                                <AlertCircle className="h-5 w-5 shrink-0 text-red-600" />
+                                <AlertCircle className="h-5 w-5 shrink-0 text-danger-fg" />
                                 <p className="text-sm font-medium">{flash.error}</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setDismissFlash(true)}
-                                className="text-red-700 hover:text-red-900"
+                                className="text-danger-fg hover:text-navy"
                                 aria-label="Tutup notifikasi"
                             >
                                 <X className="h-4 w-4" />

@@ -514,7 +514,7 @@ function ContactsInbox({ messages, filters }: { messages: Paginated<ContactMessa
             <div className="mb-6 rounded-2xl border border-border-soft bg-white p-4 shadow-subtle">
                 <form onSubmit={search} className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <div className="relative flex-1">
-                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-body-text/60" />
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
                         <label htmlFor="message-search" className="sr-only">
                             Cari pesan
                         </label>
@@ -609,7 +609,7 @@ function ContactsInbox({ messages, filters }: { messages: Paginated<ContactMessa
                                     <td>{renderStatusBadge(m.status)}</td>
                                     <td>
                                         <span className="inline-flex items-center gap-1.5 text-xs text-body-text">
-                                            <CalendarDays className="h-3.5 w-3.5 text-body-text/60" />
+                                            <CalendarDays className="h-3.5 w-3.5 text-slate" />
                                             {new Date(m.created_at).toLocaleDateString("id-ID", {
                                                 day: "numeric",
                                                 month: "short",

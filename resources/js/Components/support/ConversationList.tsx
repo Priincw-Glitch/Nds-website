@@ -8,10 +8,10 @@ import { Search, Inbox } from "lucide-react";
 import type { ConversationSummary } from "./types";
 
 const dotColor: Record<string, string> = {
-    success: "bg-emerald-500",
-    warning: "bg-amber-500",
-    danger: "bg-red-500",
-    info: "bg-tech-blue",
+    success: "bg-success",
+    warning: "bg-warning",
+    danger: "bg-danger",
+    info: "bg-info",
     secondary: "bg-body-text/40",
 };
 
@@ -83,7 +83,7 @@ export function ConversationList({
                                     <Link
                                         href={c.href}
                                         className={`block px-3 py-3 transition-colors ${
-                                            active ? "bg-electric-light/40" : "hover:bg-light-blue/50"
+                                            active ? "bg-electric-light/40" : "hover:bg-electric-light/50"
                                         }`}
                                     >
                                         <div className="flex items-center gap-3">
@@ -99,7 +99,7 @@ export function ConversationList({
                                                 <div className="flex items-baseline justify-between gap-2">
                                                     <p className="truncate text-xs font-bold text-navy">{c.title}</p>
                                                     {c.last_message_at && (
-                                                        <span className="shrink-0 text-[10px] text-body-text/60">
+                                                        <span className="shrink-0 text-[10px] text-slate">
                                                             {formatListTime(c.last_message_at)}
                                                         </span>
                                                     )}
@@ -112,7 +112,7 @@ export function ConversationList({
                                                         className={`h-1.5 w-1.5 rounded-full ${dotColor[c.status_color] ?? dotColor.secondary}`}
                                                         aria-hidden="true"
                                                     />
-                                                    <span className="font-mono text-[10px] text-body-text/60">
+                                                    <span className="font-mono text-[10px] text-slate">
                                                         {c.ticket_number}
                                                     </span>
                                                 </div>

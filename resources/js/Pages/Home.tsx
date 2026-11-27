@@ -1,16 +1,13 @@
 import { Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
-import { ArrowRight, Phone, Compass, ChevronRight } from "lucide-react";
 import { Seo } from "@/Components/Seo";
-import { ServicesSection } from "@/Components/ServicesSection";
-import { PromoCard } from "@/Components/PromoCard";
+import { ServicesProjectsGallery } from "@/Components/ServicesProjectsGallery";
+import { PromoShowcase } from "@/Components/PromoShowcase";
 import { ArticleCard } from "@/Components/ArticleCard";
 import { CoverageCheckSection } from "@/Components/CoverageCheckSection";
-import { assetUrl } from "@/utils/assets";
-import ProjectsSection from "@/Components/ProjectsSection";
 import { ServiceTargetsSection } from "@/Components/ServiceTargetsSection";
+import { assetUrl } from "@/utils/assets";
 import { BlogCardGrid } from "@/Components/ui/BlogCardGrid";
-import { Spotlight } from "@/Components/ui/Spotlight";
 import { SectionHeading } from "@/Components/SectionHeading";
 import { Button } from "@/Components/ui/button";
 import { useGsapReveal, useHeroAnimation } from "@/hooks/useGsap";
@@ -26,32 +23,23 @@ interface HomeProps {
     settings?: CompanySettings;
 }
 
-function formatDate(date?: string | null) {
-    if (!date) return "";
-    return new Date(date).toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-    });
-}
-
 function Home({ services, promos, articles, projects = [], coverageServices = [], settings }: HomeProps) {
     useHeroAnimation();
     useGsapReveal();
 
     const heroBg = assetUrl(settings?.hero_bg_image || "images/hero-bg.jpg");
-    const heroTitle = settings?.hero_title || "Membangun Masa Depan";
-    const heroSubtitle = settings?.hero_subtitle || "Lewat Keandalan Teknologi.";
-    const heroDesc = settings?.hero_description || "Solusi teknologi terpadu dari infrastruktur jaringan berkecepatan tinggi, integrasi sistem server, hingga pengembangan aplikasi bisnis modern.";
+    const heroTitle = settings?.hero_title || "Teknologi Andal";
+    const heroSubtitle = settings?.hero_subtitle || "untuk Bisnis yang Bertumbuh.";
+    const heroHeadline = [heroTitle, heroSubtitle].filter(Boolean).join(" ");
     const heroCtaText = settings?.hero_cta_text || "Konsultasi Sekarang";
     const heroCtaUrl = settings?.hero_cta_url || route("contact");
-    const heroSecondaryCtaText = settings?.hero_secondary_cta_text || "Jelajahi Layanan";
+    const heroSecondaryCtaText = settings?.hero_secondary_cta_text || "Lihat Layanan";
     const heroSecondaryCtaUrl = settings?.hero_secondary_cta_url || "#services";
 
     // Visibilitas Section dari Pengaturan Admin
     const showCoverage = settings?.show_coverage_section !== "0";
     const showServices = settings?.show_services_section !== "0";
-    const showTargets = settings?.show_targets_section !== "0";
+    const showSla = settings?.show_targets_section !== "0";
     const showPromos = promos.length > 0 && settings?.show_promos_section !== "0";
     const showArticles = articles.length > 0 && settings?.show_articles_section !== "0";
     const showProjects = projects.length > 0;
@@ -62,10 +50,10 @@ function Home({ services, promos, articles, projects = [], coverageServices = []
             {/* Judul & deskripsi memakai metadata SEO default dari Admin Panel */}
             <Seo title={null} />
 
-            {/* 1. HERO SECTION — satu layar penuh (small viewport height) */}
+            {/* 1. HERO: identitas perusahaan di atas foto teknologi, rata kiri
+                agar terbaca sebagai halaman profil perusahaan, bukan banner
+                kampanye. Headline dan dua aksi tetap menjadi satu fokus. */}
             <section className="relative flex min-h-[100svh] items-center overflow-hidden bg-navy">
-                {/* Background image & scrim: foto penuh warna dan tajam,
-                    scrim navy secukupnya agar teks putih tetap terbaca */}
                 <img
                     data-hero="bg"
                     src={heroBg}
@@ -73,45 +61,37 @@ function Home({ services, promos, articles, projects = [], coverageServices = []
                     aria-hidden="true"
                     className="absolute inset-0 h-full w-full object-cover object-center"
                 />
-                <div className="absolute inset-0 bg-navy/50" />
-                <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-navy to-transparent" />
+                {/* Scrim navy: teks di kiri tetap terbaca, detail ruang server
+                    di kanan tetap terlihat pada layar lebar. */}
+                <div className="absolute inset-0 bg-navy/75 lg:bg-gradient-to-r lg:from-navy/95 lg:via-navy/80 lg:to-navy/45" />
+                <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-deep-navy/80 to-transparent" />
 
-                {/* Subtle Ambient Spotlight from Aceternity UI */}
-                <Spotlight className="-top-40 left-0 md:left-60 md:-top-20" fill="#4da6f8" />
-
-                {/* Konten hero: tepat di tengah secara horizontal dan vertikal */}
-                <div className="container-nds relative z-10 flex flex-col items-center py-12 md:py-16 lg:py-20 text-center">
-                    <div className="w-full max-w-3xl">
-                        <h1 className="hero-title text-white tracking-tight leading-tight">
-                            <span data-hero="title" className="block opacity-0">
-                                {heroTitle}
-                            </span>
-                            {heroSubtitle && (
-                                <span data-hero="title" className="block opacity-0">
-                                    {heroSubtitle}
-                                </span>
-                            )}
+                <div className="container-nds relative z-10 w-full pt-28 pb-24 sm:pt-32 lg:pt-36 lg:pb-32">
+                    <div className="max-w-3xl">
+                        <h1 data-hero="title" className="hero-title text-balance text-white opacity-0">
+                            {heroHeadline}
                         </h1>
 
-                        <p data-hero="desc" className="mx-auto mt-5 max-w-2xl text-base text-white/85 leading-relaxed opacity-0 md:text-lg">
-                            {heroDesc}
-                        </p>
-
-                        <div data-hero="actions" className="mt-8 flex flex-col sm:flex-row justify-center gap-4 w-full max-w-md mx-auto">
-                            <Button asChild variant="primaryOnDark" size="lg" className="font-bold">
+                        <div
+                            data-hero="actions"
+                            className="mt-9 flex w-full max-w-md flex-col gap-3 sm:flex-row sm:gap-4"
+                        >
+                            <Button
+                                asChild
+                                variant="primaryOnDark"
+                                size="lg"
+                                className="border-white bg-white font-semibold text-navy hover:border-light-gray hover:bg-light-gray active:bg-white"
+                            >
                                 {heroCtaUrl.startsWith("http") ? (
                                     <a href={heroCtaUrl} target="_blank" rel="noopener noreferrer">
-                                        <Phone className="h-4 w-4" />
                                         <span>{heroCtaText}</span>
                                     </a>
                                 ) : heroCtaUrl.startsWith("#") ? (
                                     <a href={heroCtaUrl}>
-                                        <Phone className="h-4 w-4" />
                                         <span>{heroCtaText}</span>
                                     </a>
                                 ) : (
                                     <Link href={heroCtaUrl}>
-                                        <Phone className="h-4 w-4" />
                                         <span>{heroCtaText}</span>
                                     </Link>
                                 )}
@@ -119,17 +99,14 @@ function Home({ services, promos, articles, projects = [], coverageServices = []
                             <Button asChild variant="outlineLight" size="lg" className="font-semibold">
                                 {heroSecondaryCtaUrl.startsWith("http") ? (
                                     <a href={heroSecondaryCtaUrl} target="_blank" rel="noopener noreferrer">
-                                        <Compass className="h-4 w-4 text-electric-light" />
                                         <span>{heroSecondaryCtaText}</span>
                                     </a>
                                 ) : heroSecondaryCtaUrl.startsWith("#") ? (
                                     <a href={heroSecondaryCtaUrl}>
-                                        <Compass className="h-4 w-4 text-electric-light" />
                                         <span>{heroSecondaryCtaText}</span>
                                     </a>
                                 ) : (
                                     <Link href={heroSecondaryCtaUrl}>
-                                        <Compass className="h-4 w-4 text-electric-light" />
                                         <span>{heroSecondaryCtaText}</span>
                                     </Link>
                                 )}
@@ -139,72 +116,35 @@ function Home({ services, promos, articles, projects = [], coverageServices = []
                 </div>
             </section>
 
-            {/* 2. SECTION: CEK JANGKAUAN LAYANAN NDS */}
-            {showCoverage && <CoverageCheckSection settings={settings} coverageServices={coverageServices} />}
-
-            {/* 3. LAYANAN KAMI */}
-            {showServices && <ServicesSection services={services} />}
-
-            {/* 4. SECTION: TARGET LAYANAN KAMI */}
-            {showTargets && <ServiceTargetsSection />}
-
-            {/* 5. PROMO PILIHAN: grid kartu yang sama dengan halaman Promo, maksimal 4 promo */}
-            {showPromos && (
-                <section className="bg-off-white py-20 lg:py-28 border-b border-border-soft overflow-hidden">
-                    <div className="container-nds">
-                        <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
-                            <SectionHeading
-                                title="Penawaran Terbaru dari NDS"
-                                description="Akselerasi digitalisasi bisnis Anda dengan penawaran spesial dan paket bundling efisiensi anggaran terbaik."
-                            />
-                            <Button asChild variant="secondary" className="gsap-reveal shrink-0">
-                                <Link href={route("promo")} className="group">
-                                    <span>Lihat Semua Promo</span>
-                                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
-                                </Link>
-                            </Button>
-                        </div>
-
-                        {/* Grid kartu promo: desain sama dengan halaman Promo. Seluruh kartu
-                            adalah tautan ke /promo/{slug}; detail promo terbuka di sana sebagai
-                            modal sehingga URL bisa dibagikan langsung. Jumlah kolom mengikuti
-                            jumlah promo agar tidak ada slot kosong; satu promo tetap digambar
-                            setengah lebar, bukan melebar penuh jadi kartu raksasa. */}
-                        <div
-                            className={`mt-10 grid grid-cols-1 gap-5 lg:gap-6 ${
-                                promos.length >= 4
-                                    ? "sm:grid-cols-2 lg:grid-cols-4"
-                                    : promos.length === 3
-                                      ? "sm:grid-cols-2 lg:grid-cols-3"
-                                      : promos.length === 1
-                                        ? "sm:max-w-sm sm:mx-auto"
-                                        : "sm:grid-cols-2"
-                            }`}
-                        >
-                            {promos.slice(0, 4).map((promo) => (
-                                <PromoCard key={promo.id} promo={promo} variant="light" />
-                            ))}
-                        </div>
-                    </div>
-                </section>
+            {/* 2. LAYANAN & REKAM JEJAK PROYEK: satu galeri horizontal kontinu
+                yang menyatukan layanan (baris atas) dan proyek (baris bawah). */}
+            {(showServices || showProjects) && (
+                <ServicesProjectsGallery
+                    services={showServices ? services : []}
+                    projects={showProjects ? projects : []}
+                />
             )}
 
-            {/* 6. PORTOFOLIO PROYEK: hasil kerja tayang di beranda, tanpa halaman terpisah */}
-            {showProjects && <ProjectsSection projects={projects} />}
+            {/* 3. SLA KECEPATAN: bukti layanan dalam angka, tepat setelah galeri */}
+            {showSla && <ServiceTargetsSection />}
 
-            {/* 7. BLOG & PUBLIKASI */}
+            {/* 4. CEK JANGKAUAN LAYANAN NDS */}
+            {showCoverage && <CoverageCheckSection settings={settings} coverageServices={coverageServices} />}
+
+            {/* 5. PROMO PILIHAN: satu penawaran utama berukuran besar dengan panel
+                navy, lalu maksimal dua penawaran pendukung berbentuk baris ringkas.
+                Komposisi ini khusus Beranda dan berbeda dari katalog /promo. */}
+            {showPromos && <PromoShowcase promos={promos} />}
+
+            {/* 6. BLOG & PUBLIKASI */}
             {showArticles && (
-                <section className="bg-white py-20 lg:py-28">
+                <section className="bg-light-gray pt-12 pb-20 lg:pt-14 lg:pb-28">
                     <div className="container-nds">
-                        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-                            <SectionHeading
-                                title="Artikel Teknologi & Kabar Terbaru"
-                                description="Informasi praktis seputar arsitektur IT, efisiensi jaringan, dan tren transformasi digital."
-                            />
+                        <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-end">
+                            <SectionHeading title="Artikel Teknologi" />
                             <Button asChild variant="secondary" className="gsap-reveal shrink-0">
                                 <Link href={route("blog")}>
                                     <span>Lihat Semua Artikel</span>
-                                    <ChevronRight className="h-4 w-4" />
                                 </Link>
                             </Button>
                         </div>
@@ -216,7 +156,7 @@ function Home({ services, promos, articles, projects = [], coverageServices = []
                                 getItemKey={(article) => article.id}
                                 columns={3}
                                 gap={24}
-                                renderItem={(article, idx) => (
+                                renderItem={(article) => (
                                     <ArticleCard article={article} isActive={false} />
                                 )}
                             />
@@ -225,26 +165,32 @@ function Home({ services, promos, articles, projects = [], coverageServices = []
                 </section>
             )}
 
-            {/* 8. CTA PENUTUP */}
+            {/* 7. CTA PENUTUP: satu ajakan, rata kiri, tanpa dekorasi */}
             {showCta && (
-                <section className="relative overflow-hidden bg-navy py-20 lg:py-28 border-t border-white/10">
-                    <Spotlight className="-top-20 right-0 md:right-40" fill="#4da6f8" />
-                    <div className="container-nds relative z-10 text-center max-w-3xl">
-                        <h2 className="gsap-reveal mt-4 text-3xl font-bold text-white sm:text-4xl lg:text-5xl tracking-tight">
-                            Siap Membangun Solusi Digital Terintegrasi?
-                        </h2>
-                        <p className="gsap-reveal mx-auto mt-4 max-w-2xl text-base leading-relaxed text-white/80 sm:text-lg">
-                            Konsultasikan kebutuhan infrastruktur, aplikasi bisnis, dan keamanan jaringan Anda bersama konsultan teknologi Nusantara Digital Solution.
-                        </p>
-                        {/* Satu ajakan penutup. Tombol "Jelajahi Layanan" dihapus
-                            karena menduplikasi tombol sekunder pada hero. */}
-                        <div className="gsap-reveal mt-8 flex justify-center">
-                            <Button asChild variant="primaryOnDark" size="lg" className="px-8 font-bold">
-                                <Link href={route("contact")}>
-                                    <Phone className="h-4 w-4" />
-                                    <span>Konsultasi Sekarang</span>
-                                </Link>
-                            </Button>
+                <section className="bg-deep-navy py-16 lg:py-24">
+                    <div className="container-nds">
+                        <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
+                            <div className="lg:col-span-8">
+                                <h2 className="gsap-reveal heading-2 text-balance text-white">
+                                    Siap Membangun Solusi Digital Terintegrasi?
+                                </h2>
+                                <p className="gsap-reveal mt-4 max-w-2xl text-base leading-relaxed text-white/80 sm:text-lg">
+                                    Ceritakan kebutuhan infrastruktur, aplikasi, atau keamanan jaringan Anda.
+                                </p>
+                            </div>
+
+                            <div className="gsap-reveal lg:col-span-4 lg:justify-self-end">
+                                <Button
+                                    asChild
+                                    variant="primaryOnDark"
+                                    size="lg"
+                                    className="w-full border-white bg-white px-8 font-semibold text-navy hover:border-light-gray hover:bg-light-gray active:bg-white sm:w-auto"
+                                >
+                                    <Link href={route("contact")}>
+                                        <span>Konsultasi Sekarang</span>
+                                    </Link>
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 </section>

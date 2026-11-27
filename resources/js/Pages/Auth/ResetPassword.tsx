@@ -56,7 +56,7 @@ export default function ResetPassword({
                                         type="email"
                                         value={data.email}
                                         onChange={(e) => setData('email', e.target.value)}
-                                        className="w-full rounded-lg border border-border-soft bg-white px-4 py-2.5 pl-10 pr-4 text-sm text-navy placeholder:text-body-text/60 focus:border-tech-blue focus:outline-none focus:ring-1 focus:ring-tech-blue"
+                                        className="w-full rounded-lg border border-border-soft bg-white px-4 py-2.5 pl-10 pr-4 text-sm text-navy placeholder:text-slate focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                         autoComplete="email"
                                         required
                                     />
@@ -75,7 +75,7 @@ export default function ResetPassword({
                                         type={showPassword ? 'text' : 'password'}
                                         value={data.password}
                                         onChange={(e) => setData('password', e.target.value)}
-                                        className="w-full rounded-lg border border-border-soft bg-white px-4 py-2.5 pl-10 pr-12 text-sm text-navy placeholder:text-body-text/60 focus:border-tech-blue focus:outline-none focus:ring-1 focus:ring-tech-blue"
+                                        className="w-full rounded-lg border border-border-soft bg-white px-4 py-2.5 pl-10 pr-12 text-sm text-navy placeholder:text-slate focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                         placeholder="Minimal 8 karakter"
                                         autoComplete="new-password"
                                         required
@@ -90,7 +90,7 @@ export default function ResetPassword({
                                     </button>
                                 </div>
                                 {errors.password && (
-                                    <p className="mt-1.5 flex items-start gap-1.5 text-xs text-red-700">
+                                    <p className="mt-1.5 flex items-start gap-1.5 text-xs text-danger-fg">
                                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                                         {errors.password}
                                     </p>
@@ -108,7 +108,7 @@ export default function ResetPassword({
                                         type={showPassword ? 'text' : 'password'}
                                         value={data.password_confirmation}
                                         onChange={(e) => setData('password_confirmation', e.target.value)}
-                                        className="w-full rounded-lg border border-border-soft bg-white px-4 py-2.5 pl-10 pr-4 text-sm text-navy placeholder:text-body-text/60 focus:border-tech-blue focus:outline-none focus:ring-1 focus:ring-tech-blue"
+                                        className="w-full rounded-lg border border-border-soft bg-white px-4 py-2.5 pl-10 pr-4 text-sm text-navy placeholder:text-slate focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                         autoComplete="new-password"
                                         required
                                     />
@@ -118,7 +118,7 @@ export default function ResetPassword({
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="w-full rounded-lg bg-tech-blue px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-tech-blue/90 focus:outline-none focus:ring-2 focus:ring-tech-blue focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="w-full rounded-lg bg-tech-blue px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-tech-blue/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {processing ? 'Menyimpan...' : 'Simpan Password Baru'}
                             </button>

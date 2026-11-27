@@ -53,22 +53,43 @@ class ServiceHeroBackgroundTest extends TestCase
         Storage::disk('public')->assertExists($this->service->hero_background_image);
     }
 
-    public function test_store_creates_service_with_hero_background(): void
+    public function test_uploading_background_for_one_service_does_not_change_another(): void
     {
-        // Admin web hanya bisa mengedit layanan; pembuatan layanan berjalan lewat
-        // API mobile, yang memakai aturan upload background yang sama.
         $this->actingAs($this->admin);
 
-        $response = $this->post(route('api.admin.services.store'), [
+        $other = Service::create([
+            'name' => 'CCTV',
+            'slug' => 'cctv',
+            'is_published' => true,
+            'hero_background_image' => 'services-bg/cctv-lama.jpg',
+        ]);
+        Storage::disk('public')->put('services-bg/cctv-lama.jpg', 'isi lama');
+
+        $this->put(route('admin.services.update', $this->service), [
+            'name' => $this->service->name,
+            'hero_background_image' => UploadedFile::fake()->image('bg-web-baru.png'),
+        ])->assertRedirect(route('admin.services.index'));
+
+        $this->service->refresh();
+        $other->refresh();
+
+        $this->assertStringStartsWith('services-bg/', $this->service->hero_background_image);
+        Storage::disk('public')->assertExists($this->service->hero_background_image);
+        $this->assertSame('services-bg/cctv-lama.jpg', $other->hero_background_image);
+        Storage::disk('public')->assertExists('services-bg/cctv-lama.jpg');
+    }
+
+    public function test_create_endpoint_is_blocked_even_with_hero_background(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->postJson('/api/admin/services', [
             'name' => 'Software Application',
             'hero_background_image' => UploadedFile::fake()->image('bg-software.jpg'),
-        ]);
+        ])->assertStatus(405);
 
-        $response->assertCreated();
-
-        $service = Service::where('slug', 'software-application')->firstOrFail();
-        $this->assertNotNull($service->hero_background_image);
-        Storage::disk('public')->assertExists($service->hero_background_image);
+        $this->assertDatabaseMissing('services', ['slug' => 'software-application']);
+        Storage::disk('public')->assertDirectoryEmpty('services-bg');
     }
 
     public function test_replace_deletes_old_background_after_new_upload_succeeds(): void
@@ -347,33 +368,17 @@ class ServiceHeroBackgroundTest extends TestCase
         $this->assertSame('services-bg/lama.png', $this->service->hero_background_image);
     }
 
-    public function test_deleting_service_removes_hero_file(): void
+    public function test_delete_service_endpoint_is_blocked_and_keeps_hero_file(): void
     {
         $this->actingAs($this->admin);
-        $this->service->update(['hero_background_image' => 'services-bg/hapus.png']);
-        Storage::disk('public')->put('services-bg/hapus.png', 'isi');
+        $this->service->update(['hero_background_image' => 'services-bg/keep.png']);
+        Storage::disk('public')->put('services-bg/keep.png', 'isi');
 
-        $this->delete(route('admin.services.destroy', $this->service))
-            ->assertRedirect(route('admin.services.index'));
-
-        $this->assertDatabaseMissing('services', ['id' => $this->service->id]);
-        Storage::disk('public')->assertMissing('services-bg/hapus.png');
-    }
-
-    public function test_failed_delete_keeps_service_and_hero_file(): void
-    {
-        $this->actingAs($this->admin);
-        $this->service->update(['hero_background_image' => 'services-bg/hapus.png']);
-        Storage::disk('public')->put('services-bg/hapus.png', 'isi');
-
-        Service::deleting(function () {
-            throw new \RuntimeException('simulasi penghapusan database gagal');
-        });
-
-        $this->delete(route('admin.services.destroy', $this->service))->assertSessionHas('error');
+        $this->delete('/admin/services/' . $this->service->id)->assertStatus(405);
+        $this->deleteJson('/api/admin/services/' . $this->service->id)->assertStatus(405);
 
         $this->assertDatabaseHas('services', ['id' => $this->service->id]);
-        Storage::disk('public')->assertExists('services-bg/hapus.png');
+        Storage::disk('public')->assertExists('services-bg/keep.png');
     }
 
     public function test_detail_page_sends_service_own_background(): void

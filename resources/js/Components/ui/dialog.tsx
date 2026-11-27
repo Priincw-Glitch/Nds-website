@@ -38,7 +38,7 @@ const DialogContent = React.forwardRef<
             {...props}
         >
             {children}
-            <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-1.5 text-body-text/70 transition-opacity hover:bg-navy/5 hover:text-navy focus:outline-none focus:ring-2 focus:ring-tech-blue cursor-pointer">
+            <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-1.5 text-body-text/70 transition-opacity hover:bg-navy/5 hover:text-navy focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer">
                 <X className="h-4 w-4" />
                 <span className="sr-only">Tutup</span>
             </DialogPrimitive.Close>

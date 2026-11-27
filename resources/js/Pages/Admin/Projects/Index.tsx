@@ -1,4 +1,4 @@
-﻿import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { useState } from "react";
 import { Plus, Search, Pencil, FolderKanban, Image as ImageIcon } from "lucide-react";
@@ -43,7 +43,7 @@ export default function ProjectsIndex({ projects, filters }: Props) {
             <div className="mb-6 rounded-2xl border border-border-soft bg-white p-4 shadow-subtle">
                 <form onSubmit={search} className="flex gap-2">
                     <div className="relative flex-1">
-                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-body-text/60" />
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
                         <label htmlFor="project-search" className="sr-only">
                             Cari proyek
                         </label>

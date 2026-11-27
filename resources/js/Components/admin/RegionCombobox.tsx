@@ -4,8 +4,8 @@ import { Check, ChevronDown, Loader2, MapPin, Search } from "lucide-react";
 export interface RegionOption {
     code: string;
     name: string;
-    /** Hanya diisi pada level kota/kabupaten. */
-    type?: "kota" | "kabupaten";
+    /** Jenis wilayah: kota/kabupaten, atau desa/kelurahan. */
+    type?: string;
 }
 
 interface RegionComboboxProps {
@@ -25,7 +25,7 @@ interface RegionComboboxProps {
 
 /**
  * Combobox wilayah yang bisa dicari, konsisten dengan gaya form Admin Panel
- * NDS (trigger .input, popover putih rounded + shadow-dropdown, aksen
+ * NDS (trigger .input, popover putih rounded + shadow-modal, aksen
  * tech-blue). Pencarian difilter klien-side; daftar per level hanya puluhan
  * sampai ratusan baris sehingga instan. Keyboard: ↑ ↓ Enter Escape.
  */
@@ -132,10 +132,10 @@ export default function RegionCombobox({
                 aria-expanded={open}
                 aria-haspopup="listbox"
                 className={`input flex items-center justify-between gap-2 text-left text-sm ${
-                    disabled ? "cursor-not-allowed bg-light-gray/60 text-body-text/50" : "cursor-pointer"
+                    disabled ? "cursor-not-allowed bg-light-gray/60 text-slate" : "cursor-pointer"
                 }`}
             >
-                <span className={`truncate ${!disabled && !value ? "text-body-text/60" : ""}`}>
+                <span className={`truncate ${!disabled && !value ? "text-slate" : ""}`}>
                     {triggerText}
                 </span>
                 <ChevronDown
@@ -144,10 +144,10 @@ export default function RegionCombobox({
             </button>
 
             {open && (
-                <div className="absolute z-30 mt-1.5 w-full overflow-hidden rounded-xl border border-border-soft bg-white shadow-dropdown">
+                <div className="absolute z-30 mt-1.5 w-full overflow-hidden rounded-xl border border-border-soft bg-white shadow-modal">
                     <div className="border-b border-border-soft p-2">
                         <div className="relative">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-body-text/60" />
+                            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate" />
                             <input
                                 autoFocus
                                 value={search}

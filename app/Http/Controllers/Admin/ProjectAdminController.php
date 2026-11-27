@@ -8,7 +8,10 @@ use App\Models\Project;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -41,11 +44,11 @@ class ProjectAdminController extends Controller
         $data['is_published'] = $request->boolean('is_published');
 
         if ($request->hasFile('thumbnail')) {
-            $data['thumbnail'] = $request->file('thumbnail')->store('projects', 'public');
+            $data['thumbnail'] = $this->storeThumbnail($request);
         }
 
         Project::create($data);
-        Cache::forget('home_data');
+        $this->forgetHomeCache();
         return redirect()->route('admin.projects.index')->with('success', 'Proyek berhasil ditambahkan.');
     }
 
@@ -59,13 +62,27 @@ class ProjectAdminController extends Controller
         $data = $request->validated();
         $data['is_published'] = $request->boolean('is_published');
 
+        $oldThumbnail = $project->thumbnail;
+        $newThumbnail = null;
+
         if ($request->hasFile('thumbnail')) {
-            if ($project->thumbnail) Storage::disk('public')->delete($project->thumbnail);
-            $data['thumbnail'] = $request->file('thumbnail')->store('projects', 'public');
+            // Simpan berkas baru lebih dulu supaya thumbnail lama tetap utuh bila unggahan gagal.
+            $newThumbnail = $this->storeThumbnail($request);
+            $data['thumbnail'] = $newThumbnail;
         }
 
-        $project->update($data);
-        Cache::forget('home_data');
+        try {
+            $project->update($data);
+        } catch (Throwable $e) {
+            if ($newThumbnail) Storage::disk('public')->delete($newThumbnail);
+            throw $e;
+        }
+
+        if ($newThumbnail && $oldThumbnail) {
+            Storage::disk('public')->delete($oldThumbnail);
+        }
+
+        $this->forgetHomeCache();
         return redirect()->route('admin.projects.index')->with('success', 'Proyek berhasil diperbarui.');
     }
 
@@ -73,7 +90,35 @@ class ProjectAdminController extends Controller
     {
         if ($project->thumbnail) Storage::disk('public')->delete($project->thumbnail);
         $project->delete();
-        Cache::forget('home_data');
+        $this->forgetHomeCache();
         return redirect()->route('admin.projects.index')->with('success', 'Proyek berhasil dihapus.');
+    }
+
+    private function storeThumbnail(StoreProjectRequest $request): string
+    {
+        try {
+            $path = Storage::disk('public')->putFile('projects', $request->file('thumbnail'));
+        } catch (Throwable $e) {
+            Log::error('Gagal menyimpan thumbnail proyek', ['error' => $e->getMessage()]);
+            $path = false;
+        }
+
+        if (!is_string($path) || $path === '') {
+            throw ValidationException::withMessages([
+                'thumbnail' => 'Foto proyek gagal disimpan. Periksa ruang penyimpanan server lalu coba lagi.',
+            ]);
+        }
+
+        return $path;
+    }
+
+    private function forgetHomeCache(): void
+    {
+        try {
+            Cache::forget('home_data');
+        } catch (Throwable $e) {
+            // Cache yang gagal dibersihkan tidak boleh membatalkan perubahan yang sudah tersimpan.
+            Log::warning('Gagal menghapus cache home_data', ['error' => $e->getMessage()]);
+        }
     }
 }

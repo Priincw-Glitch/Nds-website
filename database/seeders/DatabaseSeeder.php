@@ -8,6 +8,7 @@ use App\Models\CompanySetting;
 use App\Models\ContactMessage;
 use App\Models\Project;
 use App\Models\Promo;
+use App\Models\PromoCategory;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Support\ServiceSectionPresets;
@@ -75,6 +76,21 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Solution', 'description' => 'Layanan solusi TI menyeluruh untuk infrastruktur dan keamanan bisnis Anda.', 'sort_order' => 2]
         );
 
+        $initialPromoCategories = [
+            ['name' => 'WiFi & Internet', 'slug' => 'wifi-internet', 'sort_order' => 1, 'description' => 'Paket promo internet cepat dan koneksi WiFi handal.'],
+            ['name' => 'IT Consultant', 'slug' => 'it-consultant', 'sort_order' => 2, 'description' => 'Konsultasi solusi teknologi informasi dan transformasi digital bisnis.'],
+            ['name' => 'Web Development', 'slug' => 'web-development', 'sort_order' => 3, 'description' => 'Penawaran pembuatan dan pengembangan website profesional.'],
+            ['name' => 'Network Infrastructure', 'slug' => 'network-infrastructure', 'sort_order' => 4, 'description' => 'Instalasi dan pemeliharaan infrastruktur jaringan terpadu.'],
+            ['name' => 'CCTV & Security', 'slug' => 'cctv-security', 'sort_order' => 5, 'description' => 'Sistem pemantauan keamanan dan instalasi CCTV kantor / bisnis.'],
+        ];
+
+        foreach ($initialPromoCategories as $catData) {
+            PromoCategory::updateOrCreate(
+                ['slug' => $catData['slug']],
+                $catData
+            );
+        }
+
         $services = [
             [
                 'service_category_id' => $appCat->id,
@@ -98,7 +114,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'software-application',
                 'icon' => 'AppWindow',
                 'short_description' => 'Aplikasi kustom untuk efisiensi bisnis.',
-                'content' => "Software Application NDS dirancang untuk menjawab kebutuhan spesifik bisnis Anda. Kami mengembangkan aplikasi desktop dan web application yang terintegrasi dengan sistem yang sudah ada, sehingga operasional menjadi lebih efisien.\n\nDari sistem informasi manajemen hingga aplikasi internal tim, kami memastikan solusi mudah digunakan dan siap berkembang seiring pertumbuhan bisnis.",
+                'content' => 'Kami mengembangkan aplikasi desktop dan web yang terintegrasi dengan sistem yang sudah ada. Mulai dari sistem informasi manajemen hingga aplikasi internal, solusinya dibuat mudah digunakan dan siap berkembang.',
                 'benefits' => "- Solusi disesuaikan dengan proses bisnis\n- Otomasi tugas manual\n- Integrasi dengan sistem yang ada\n- Antarmuka yang intuitif\n- Dukungan pengembangan berkelanjutan",
                 'scope' => "- Aplikasi web custom\n- Sistem informasi manajemen\n- Aplikasi internal perusahaan\n- Integrasi database dan API\n- Training dan dokumentasi",
                 'workflow' => "1. Analisis kebutuhan bisnis\n2. Perancangan sistem dan UI\n3. Pengembangan iteratif\n4. Uji coba bersama pengguna\n5. Implementasi dan pendampingan",
@@ -113,7 +129,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'management-network',
                 'icon' => 'Network',
                 'short_description' => 'Jaringan stabil, aman, dan terkelola.',
-                'content' => "Management Network NDS mencakup perancangan topologi jaringan, konfigurasi perangkat, monitoring, dan pemeliharaan agar konektivitas bisnis Anda tetap stabil dan aman.\n\nKami menangani jaringan kantor, multi-site, hingga segmentasi VLAN sesuai kebutuhan organisasi.",
+                'content' => 'Kami merancang topologi jaringan, mengonfigurasi perangkat, dan memantau konektivitas bisnis Anda. Cakupannya meliputi jaringan kantor, multi-site, hingga segmentasi VLAN.',
                 'benefits' => "- Konektivitas yang stabil\n- Keamanan jaringan yang terukur\n- Monitoring dan pemeliharaan rutin\n- Dokumentasi topologi yang jelas\n- Skalabel untuk pertumbuhan bisnis",
                 'scope' => "- Perancangan topologi jaringan\n- Konfigurasi router, switch, dan firewall\n- Segmentasi VLAN dan VPN\n- Monitoring jaringan\n- Troubleshooting dan maintenance",
                 'workflow' => "1. Survey dan analisis kebutuhan\n2. Perancangan arsitektur jaringan\n3. Implementasi dan konfigurasi\n4. Testing dan dokumentasi\n5. Monitoring dan maintenance berkala",
@@ -128,7 +144,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'it-consultant',
                 'icon' => 'Users',
                 'short_description' => 'Konsultasi TI untuk solusi terbaik.',
-                'content' => "Layanan IT Consultant NDS membantu perusahaan menyusun strategi teknologi yang selaras dengan tujuan bisnis. Kami menganalisis kondisi TI yang ada, mengidentifikasi celah, dan merekomendasikan solusi yang tepat guna.\n\nMulai dari audit sistem, perencanaan infrastruktur, hingga pendampingan implementasi, kami menjadi mitra strategis tim TI Anda.",
+                'content' => 'Kami membantu menyusun strategi teknologi yang selaras dengan tujuan bisnis, mulai dari audit sistem, perencanaan infrastruktur, hingga pendampingan implementasi.',
                 'benefits' => "- Rekomendasi solusi berbasis analisis\n- Efisiensi biaya TI jangka panjang\n- Pendampingan implementasi\n- Peningkatan keamanan dan tata kelola\n- Dokumentasi dan knowledge transfer",
                 'scope' => "- Audit dan asesmen TI\n- Perencanaan infrastruktur\n- Seleksi dan implementasi teknologi\n- Tata kelola TI dan keamanan\n- Pendampingan transformasi digital",
                 'workflow' => "1. Discovery dan asesmen\n2. Analisis kebutuhan dan gap\n3. Rekomendasi dan roadmap\n4. Pendampingan implementasi\n5. Evaluasi dan perbaikan berkelanjutan",
@@ -143,7 +159,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'server-management',
                 'icon' => 'Server',
                 'short_description' => 'Pengelolaan server yang andal.',
-                'content' => "Server Management NDS mencakup instalasi, konfigurasi, hardening, monitoring, dan maintenance server fisik maupun virtual. Kami memastikan server Anda berjalan optimal dan aman dari ancaman umum.\n\nLayanan ini cocok untuk perusahaan yang membutuhkan pengelolaan server profesional tanpa harus membangun tim in-house sepenuhnya.",
+                'content' => 'Kami menangani instalasi, konfigurasi, hardening, monitoring, dan pemeliharaan server fisik maupun virtual. Cocok untuk perusahaan yang butuh pengelolaan server profesional tanpa membangun tim in-house penuh.',
                 'benefits' => "- Performa server yang terjaga\n- Hardening dan patch keamanan rutin\n- Backup dan recovery planning\n- Monitoring proaktif\n- Dokumentasi konfigurasi",
                 'scope' => "- Instalasi dan konfigurasi server\n- Hardening keamanan server\n- Monitoring dan alerting\n- Backup dan disaster recovery\n- Migrasi dan upgrade server",
                 'workflow' => "1. Audit kondisi server\n2. Perencanaan pengelolaan\n3. Implementasi konfigurasi\n4. Monitoring berkelanjutan\n5. Laporan dan rekomendasi berkala",
@@ -158,7 +174,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'cctv',
                 'icon' => 'Camera',
                 'short_description' => 'Keamanan lebih terjaga.',
-                'content' => "Layanan CCTV NDS mencakup perancangan, instalasi, dan konfigurasi sistem kamera pengawas untuk kantor, gudang, dan fasilitas bisnis lainnya. Kami membantu memilih perangkat yang sesuai dengan area dan kebutuhan pemantauan.\n\nSistem yang kami pasang mudah dipantau melalui perangkat desktop maupun mobile, sehingga aset bisnis Anda tetap terpantau kapan pun.",
+                'content' => 'Kami merancang, memasang, dan mengonfigurasi sistem kamera pengawas untuk kantor, gudang, dan fasilitas bisnis. Sistem dapat dipantau dari desktop maupun mobile.',
                 'benefits' => "- Pemantauan aset secara real-time\n- Rekaman berkualitas dan terorganisir\n- Akses remote yang aman\n- Integrasi dengan sistem keamanan lain\n- Dukungan teknis instalasi",
                 'scope' => "- Survey lokasi dan perancangan\n- Instalasi kamera dan perangkat perekam\n- Konfigurasi akses mobile dan remote\n- Integrasi dengan jaringan yang ada\n- Maintenance dan perbaikan",
                 'workflow' => "1. Survey lokasi\n2. Perancangan sistem CCTV\n3. Instalasi perangkat\n4. Konfigurasi dan testing\n5. Training penggunaan dan maintenance",

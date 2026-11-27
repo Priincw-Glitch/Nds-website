@@ -19,7 +19,7 @@ export function ServiceIconCard({ service }: ServiceIconCardProps) {
         <Link
             href={route("services.show", service.slug)}
             aria-label={`Lihat detail layanan ${service.name}`}
-            className="group flex h-full flex-col rounded-xl border border-border-soft bg-white p-6 shadow-subtle transition-all duration-300 hover:-translate-y-1 hover:border-tech-blue/40 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+            className="group flex h-full flex-col rounded-xl border border-border-soft bg-white p-6 shadow-subtle transition-all duration-300 hover:-translate-y-1 hover:border-tech-blue/40 hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring-on-dark focus-visible:ring-offset-2 focus-visible:ring-offset-white"
         >
             <span className="flex h-12 w-12 items-center justify-center rounded-lg border border-tech-blue/20 bg-tech-blue/10 text-tech-blue transition-colors duration-300 group-hover:border-tech-blue/40">
                 <ServiceIcon name={service.icon} className="h-6 w-6" />

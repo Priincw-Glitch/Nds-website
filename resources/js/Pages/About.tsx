@@ -7,8 +7,7 @@ import { Seo } from "@/Components/Seo";
 import { ServiceIcon } from "@/Components/ServiceIcon";
 import { storageUrl, assetUrl } from "@/utils/assets";
 import { Button } from "@/Components/ui/button";
-import { Spotlight } from "@/Components/ui/Spotlight";
-import { useHeroAnimation } from "@/hooks/useGsap";
+import { PageHero } from "@/Components/PageHero";
 import { withFrontendLayout } from "@/utils/layout";
 import type { CompanySettings, ServiceItem } from "@/types";
 
@@ -18,60 +17,57 @@ const values = [
     {
         title: "Integritas & Transparansi",
         description:
-            "Kami mengutamakan kejujuran teknis, kejelasan ruang lingkup kerja, dan komunikasi terbuka di setiap tahapan kolaborasi.",
+            "Kejujuran teknis, ruang lingkup yang jelas, dan komunikasi terbuka di setiap tahap.",
     },
     {
         title: "Profesionalisme Terukur",
         description:
-            "Standar pengerjaan tinggi dengan metodologi yang disiplin untuk memastikan hasil implementasi stabil dan teruji.",
+            "Pengerjaan disiplin dan pengujian di setiap tahap implementasi.",
     },
     {
         title: "Inovasi Tepat Guna",
         description:
-            "Mengadopsi teknologi modern yang benar-benar memberikan efisiensi bisnis, bukan sekadar mengikuti tren sesaat.",
+            "Teknologi dipilih karena memberi efisiensi, bukan karena tren.",
     },
 ];
 
 const vision =
-    "Menjadi mitra teknologi yang membuat setiap organisasi di Indonesia beroperasi di atas infrastruktur digital yang stabil, aman, dan siap mengikuti pertumbuhannya.";
+    "Menjadi mitra teknologi yang membuat organisasi di Indonesia beroperasi di atas infrastruktur digital yang stabil dan aman.";
 
 // Misi disusun dari pendekatan kerja yang sudah dijalankan NDS, bukan dari
 // klaim atau target baru.
 const missions = [
-    "Memetakan arsitektur dan kebutuhan nyata bisnis sebelum merancang solusi.",
-    "Menyusun solusi terpadu yang selaras dengan kapasitas dan prioritas anggaran organisasi.",
-    "Mengimplementasikan secara bertahap dengan monitoring ketat dan pengujian menyeluruh.",
-    "Menyerahkan dokumentasi lengkap dan transfer wawasan kepada tim internal klien.",
-    "Mendampingi klien setelah implementasi melalui dukungan dan konsultasi lanjutan.",
+    "Memetakan kebutuhan bisnis sebelum merancang solusi.",
+    "Menyusun solusi sesuai kapasitas dan prioritas anggaran.",
+    "Menerapkan solusi bertahap dengan pengujian di setiap tahap.",
+    "Menyerahkan dokumentasi dan alih pengetahuan ke tim klien.",
+    "Mendampingi klien setelah implementasi.",
 ];
 
 const reasons = [
     {
         title: "Solusi mengikuti kebutuhan",
         description:
-            "Ruang lingkup disusun dari hasil konsultasi awal, bukan dari paket yang sudah jadi. Organisasi hanya mengadopsi yang benar-benar dipakai.",
+            "Ruang lingkup disusun dari konsultasi awal, bukan paket siap pakai.",
     },
     {
         title: "Kualitas implementasi",
-        description:
-            "Pengerjaan bertahap dengan pengujian di setiap tahap, sehingga perubahan dapat diverifikasi sebelum masuk ke lingkungan produksi.",
+        description: "Pengerjaan bertahap dengan pengujian sebelum masuk produksi.",
     },
     {
         title: "Pendampingan setelah implementasi",
-        description:
-            "Dokumentasi, transfer wawasan ke tim internal, dan konsultasi lanjutan saat kebutuhan teknologi berubah.",
+        description: "Dokumentasi, alih pengetahuan, dan konsultasi lanjutan.",
     },
     {
         title: "Satu ekosistem, bukan proyek terpisah",
         description:
-            "Aplikasi, jaringan, server, dan keamanan fisik dirancang agar saling terhubung dan mudah dirawat dalam jangka panjang.",
+            "Aplikasi, jaringan, server, dan keamanan dirancang saling terhubung.",
     },
 ];
 
 const fallbackParagraphs = [
-    "Nusantara Digital Solution lahir dari komitmen untuk membantu pelaku usaha dan institusi di Indonesia mengoptimalkan operasional melalui pemanfaatan teknologi yang tepat dan efisien.",
-    "Layanan kami mencakup pengembangan website dan aplikasi bisnis, penataan infrastruktur jaringan dan server, konsultasi arsitektur IT, hingga keamanan fisik terintegrasi CCTV.",
-    "Kami percaya bahwa teknologi terbaik adalah teknologi yang relevan dan memberikan dampak langsung pada stabilitas dan pertumbuhan organisasi Anda.",
+    "Nusantara Digital Solution membantu pelaku usaha dan institusi di Indonesia menjalankan operasional dengan teknologi yang tepat.",
+    "Layanan kami mencakup pengembangan website dan aplikasi, infrastruktur jaringan dan server, konsultasi arsitektur IT, hingga CCTV.",
 ];
 
 interface PageContent {
@@ -91,8 +87,8 @@ interface AboutProps {
 
 /**
  * Animasi halaman dibatasi ke elemen di dalam root halaman Tentang Kami agar
- * tidak bertabrakan dengan reveal global di FrontendLayout. Elemen tetap
- * terlihat bila JavaScript mati atau pengguna meminta gerak minimal.
+ * tidak bertabrakan dengan reveal per halaman. Elemen tetap terlihat bila
+ * JavaScript mati atau pengguna meminta gerak minimal.
  */
 function useAboutMotion(rootRef: RefObject<HTMLElement | null>) {
     useLayoutEffect(() => {
@@ -171,7 +167,6 @@ function useAboutMotion(rootRef: RefObject<HTMLElement | null>) {
 }
 
 function About({ settings, page, services = [] }: AboutProps) {
-    useHeroAnimation();
 
     const pageRef = useRef<HTMLDivElement>(null);
     useAboutMotion(pageRef);
@@ -198,29 +193,17 @@ function About({ settings, page, services = [] }: AboutProps) {
                 description={
                     page?.hero_description ||
                     settings?.company_description ||
-                    "Kenali Nusantara Digital Solution, mitra terpercaya untuk transformasi teknologi dan infrastruktur bisnis Anda."
+                    "Profil Nusantara Digital Solution: layanan, cara kerja, dan nilai yang kami pegang."
                 }
             />
 
-            {/* Hero Section — layout, background, dan animasi dipertahankan. */}
-            <section className="relative overflow-hidden bg-navy pt-24 pb-12 sm:pt-28 lg:pt-28 lg:pb-16 xl:pt-32 xl:pb-20">
-                <Spotlight className="-top-24 left-1/4" fill="#4da6f8" />
-                <div className="container-nds relative z-10">
-                    <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-12">
-                        <div>
-                            <h1 className="heading-1 text-white! opacity-0 tracking-tight" data-hero="title">
-                                {page?.hero_title || "Mitra Teknologi untuk Pertumbuhan Bisnis Anda"}
-                            </h1>
-                        </div>
-                        <div>
-                            <p className="max-w-md text-base leading-relaxed text-white/80 opacity-0 sm:text-lg" data-hero="desc">
-                                {page?.hero_description ||
-                                    "Nusantara Digital Solution menghadirkan solusi teknologi terintegrasi untuk membantu bisnis berkembang."}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </section>
+            <PageHero
+                title={page?.hero_title || "Mitra Teknologi untuk Pertumbuhan Bisnis Anda"}
+                description={
+                    page?.hero_description ||
+                    "Mitra teknologi untuk infrastruktur, aplikasi, dan keamanan bisnis Anda."
+                }
+            />
 
             <div ref={pageRef}>
                 {/* A. WHO WE ARE */}
@@ -229,12 +212,7 @@ function About({ settings, page, services = [] }: AboutProps) {
                         <div className="grid gap-12 lg:grid-cols-12 lg:items-start lg:gap-8">
                             <div className="lg:col-span-6">
                                 <div data-reveal>
-                                    <p className="text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-tech-blue">
-                                        WHO WE ARE
-                                    </p>
-                                    <h2 className="mt-5 text-[2rem] font-bold leading-[1.1] tracking-[-0.03em] text-navy sm:text-[2.5rem] lg:text-[2.9rem]">
-                                        Membangun solusi digital berkelanjutan
-                                    </h2>
+                                    <h2 className="heading-2">Siapa kami</h2>
                                 </div>
 
                                 {page?.content ? (
@@ -269,17 +247,12 @@ function About({ settings, page, services = [] }: AboutProps) {
                 </section>
 
                 {/* B. OUR EXPERTISE */}
-                <section className="border-t border-border-soft bg-off-white py-20 sm:py-24 lg:py-28">
+                <section className="border-t border-border-soft bg-light-gray py-20 sm:py-24 lg:py-28">
                     <div className="container-nds">
                         <div className="grid gap-12 lg:grid-cols-12 lg:gap-8">
                             <div className="lg:col-span-5">
                                 <div data-reveal>
-                                    <h2 className="text-[2rem] font-bold leading-[1.1] tracking-[-0.03em] text-navy sm:text-[2.5rem]">
-                                        Our Expertise
-                                    </h2>
-                                    <p className="mt-4 max-w-md text-base leading-relaxed text-body-text sm:text-[1.0625rem]">
-                                        We provide integrated technology solutions to support your business needs.
-                                    </p>
+                                    <h2 className="heading-2">Layanan Kami</h2>
                                 </div>
 
                                 {/* Pratinjau mengikuti baris yang sedang disorot. Disembunyikan
@@ -321,13 +294,13 @@ function About({ settings, page, services = [] }: AboutProps) {
                                                     href={route("services.show", service.slug)}
                                                     onMouseEnter={() => setActiveServiceId(service.id)}
                                                     onFocus={() => setActiveServiceId(service.id)}
-                                                    className="group flex items-start gap-4 py-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2 sm:gap-6 sm:py-7"
+                                                    className="group flex items-start gap-4 py-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:gap-6 sm:py-7"
                                                 >
-                                                    <span className="w-7 shrink-0 pt-1.5 text-xs font-semibold tabular-nums text-body-text transition-colors duration-300 group-hover:text-tech-blue">
+                                                    <span className="w-7 shrink-0 pt-1.5 text-xs font-semibold tabular-nums text-body-text transition-colors duration-300 group-hover:text-primary">
                                                         {String(index + 1).padStart(2, "0")}
                                                     </span>
                                                     <span className="min-w-0 flex-1">
-                                                        <span className="block text-lg font-semibold tracking-[-0.01em] text-navy transition-colors duration-300 group-hover:text-tech-blue sm:text-xl">
+                                                        <span className="block text-lg font-semibold tracking-[-0.01em] text-navy transition-colors duration-300 group-hover:text-primary sm:text-xl">
                                                             {service.name}
                                                         </span>
                                                         {service.short_description && (
@@ -336,7 +309,7 @@ function About({ settings, page, services = [] }: AboutProps) {
                                                             </span>
                                                         )}
                                                     </span>
-                                                    <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border-strong/60 text-navy transition-colors duration-300 group-hover:border-tech-blue group-hover:bg-tech-blue group-hover:text-white">
+                                                    <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border-strong/60 text-navy transition-colors duration-300 group-hover:border-primary group-hover:bg-primary group-hover:text-white">
                                                         <ServiceIcon name={service.icon} className="h-5 w-5" />
                                                     </span>
                                                 </Link>
@@ -359,7 +332,7 @@ function About({ settings, page, services = [] }: AboutProps) {
                         <div className="grid gap-14 lg:grid-cols-12 lg:gap-8">
                             <div className="lg:col-span-7">
                                 <h2 data-reveal className="text-sm font-semibold text-electric-light">
-                                    Our Vision
+                                    Visi
                                 </h2>
                                 <p
                                     data-reveal
@@ -370,7 +343,7 @@ function About({ settings, page, services = [] }: AboutProps) {
                             </div>
 
                             <div className="lg:col-span-4 lg:col-start-9">
-                                <h3 data-reveal className="text-sm font-semibold text-white/60">
+                                <h3 data-reveal className="text-sm font-semibold text-white/75">
                                     Misi kami
                                 </h3>
                                 <ol data-reveal-group className="mt-5 border-t border-white/15">
@@ -395,19 +368,9 @@ function About({ settings, page, services = [] }: AboutProps) {
                 <section className="bg-white py-20 sm:py-24 lg:py-32">
                     <div className="container-nds">
                         <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
-                            <h2
-                                data-reveal
-                                className="text-[2rem] font-bold leading-[1.1] tracking-[-0.03em] text-navy sm:text-[2.5rem] lg:col-span-6"
-                            >
-                                Nilai yang menuntun setiap kolaborasi
+                            <h2 data-reveal className="heading-2 lg:col-span-6">
+                                Nilai kerja kami
                             </h2>
-                            <p
-                                data-reveal
-                                className="max-w-md text-base leading-relaxed text-body-text lg:col-span-5 lg:col-start-8"
-                            >
-                                Komitmen moral dan profesional yang kami jaga dalam melayani setiap klien dan mitra
-                                kerja.
-                            </p>
                         </div>
 
                         <div data-reveal-group className="mt-12 border-t border-navy/15 sm:mt-14">
@@ -416,7 +379,7 @@ function About({ settings, page, services = [] }: AboutProps) {
                                     key={value.title}
                                     className="group grid gap-3 border-b border-navy/10 py-8 sm:grid-cols-[minmax(0,18rem)_1fr] sm:gap-10 lg:grid-cols-[minmax(0,22rem)_1fr] lg:py-10"
                                 >
-                                    <h3 className="text-xl font-semibold tracking-[-0.01em] text-navy transition-colors duration-300 group-hover:text-tech-blue sm:text-2xl">
+                                    <h3 className="text-xl font-semibold tracking-[-0.01em] text-navy transition-colors duration-300 group-hover:text-primary sm:text-2xl">
                                         {value.title}
                                     </h3>
                                     <p className="max-w-2xl text-sm leading-[1.8] text-body-text sm:text-base">
@@ -429,23 +392,19 @@ function About({ settings, page, services = [] }: AboutProps) {
                 </section>
 
                 {/* E. WHY CHOOSE NDS */}
-                <section className="border-t border-border-soft bg-off-white py-20 sm:py-24 lg:py-28">
+                <section className="border-t border-border-soft bg-light-gray py-20 sm:py-24 lg:py-28">
                     <div className="container-nds grid gap-12 lg:grid-cols-12 lg:gap-8">
                         <div className="lg:col-span-5">
-                            <h2
-                                data-reveal
-                                className="text-[2rem] font-bold leading-[1.1] tracking-[-0.03em] text-navy sm:text-[2.5rem]"
-                            >
+                            <h2 data-reveal className="heading-2">
                                 Mengapa memilih NDS
                             </h2>
                             <p data-reveal className="mt-5 max-w-md text-base leading-relaxed text-body-text">
-                                Setiap penugasan dimulai dari pemetaan kebutuhan, bukan dari daftar produk yang harus
-                                dijual.
+                                Setiap proyek dimulai dari pemetaan kebutuhan, bukan daftar produk.
                             </p>
                             <div data-reveal className="mt-7">
                                 <Link
                                     href={route("contact")}
-                                    className="inline-flex items-center text-sm font-semibold text-navy underline decoration-border-strong underline-offset-4 transition-colors hover:text-tech-blue hover:decoration-tech-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2"
+                                    className="inline-flex items-center text-sm font-semibold text-navy underline decoration-border-strong underline-offset-4 transition-colors hover:text-primary hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                 >
                                     Diskusikan kebutuhan Anda
                                 </Link>
@@ -474,18 +433,15 @@ function About({ settings, page, services = [] }: AboutProps) {
                 </section>
 
                 {/* G. CTA KONSULTASI: section terang yang berdiri sendiri tepat
-                    sebelum footer gelap, sehingga batas keduanya tegas. */}                                <section className="border-t border-border-soft bg-white py-20 sm:py-24 lg:py-28">
+                    sebelum footer gelap, sehingga batas keduanya tegas. */}
+                <section className="border-t border-border-soft bg-white py-20 sm:py-24 lg:py-28">
                     <div className="container-nds grid gap-10 lg:grid-cols-12 lg:items-end lg:gap-8">
                         <div className="lg:col-span-7">
-                            <h2
-                                data-reveal
-                                className="text-[2rem] font-bold leading-[1.1] tracking-[-0.03em] text-navy sm:text-[2.5rem] lg:text-[2.9rem]"
-                            >
+                            <h2 data-reveal className="heading-2 text-balance">
                                 Mari petakan kebutuhan teknologi bisnis Anda
                             </h2>
                             <p data-reveal className="mt-5 max-w-xl text-base leading-relaxed text-body-text">
-                                Ceritakan kondisi infrastruktur dan target yang ingin dicapai. Tim NDS akan membantu
-                                menyusun langkah yang paling masuk akal untuk organisasi Anda.
+                                Ceritakan kondisi infrastruktur dan target Anda. Tim NDS menyusun langkah yang paling masuk akal.
                             </p>
                         </div>
 
@@ -497,7 +453,7 @@ function About({ settings, page, services = [] }: AboutProps) {
                         >
                             <Button asChild size="lg" className="w-full font-bold sm:w-auto">
                                 <Link href={route("contact")}>
-                                    <span>Buka Formulir Konsultasi</span>
+                                    <span>Konsultasi Sekarang</span>
                                 </Link>
                             </Button>
                         </div>

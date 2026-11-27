@@ -1,4 +1,4 @@
-﻿import { Head, useForm } from "@inertiajs/react";
+import { Head, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { logoUrl, assetUrl } from "@/utils/assets";
 import { useState } from "react";
@@ -321,7 +321,7 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                                                 type="checkbox"
                                                 checked={isChecked}
                                                 onChange={(e) => setData(key, e.target.checked ? "1" : "0")}
-                                                className="h-4 w-4 rounded border-border-strong text-tech-blue focus:ring-tech-blue"
+                                                className="h-4 w-4 rounded border-border-strong text-tech-blue focus:ring-primary"
                                             />
                                         </label>
                                     );
@@ -454,7 +454,7 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                                                 type="checkbox"
                                                 checked={isChecked}
                                                 onChange={(e) => setData(key, e.target.checked ? "1" : "0")}
-                                                className="h-4 w-4 rounded border-border-strong text-tech-blue focus:ring-tech-blue"
+                                                className="h-4 w-4 rounded border-border-strong text-tech-blue focus:ring-primary"
                                             />
                                         </label>
                                     );

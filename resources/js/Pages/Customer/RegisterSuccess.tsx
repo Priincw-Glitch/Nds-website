@@ -12,8 +12,8 @@ export default function RegisterSuccess() {
                     {/* Card */}
                     <div className="bg-white rounded-2xl shadow-2xl p-8 text-center">
                         {/* Success Icon */}
-                        <div className="inline-flex items-center justify-center w-20 h-20 bg-green-100 rounded-full mb-6">
-                            <CheckCircle className="w-12 h-12 text-green-600" />
+                        <div className="inline-flex items-center justify-center w-20 h-20 bg-success-bg rounded-full mb-6">
+                            <CheckCircle className="w-12 h-12 text-success-fg" />
                         </div>
 
                         {/* Title */}

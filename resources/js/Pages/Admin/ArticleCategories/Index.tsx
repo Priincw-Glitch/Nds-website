@@ -1,4 +1,4 @@
-﻿import { Head, useForm } from "@inertiajs/react";
+import { Head, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { useState } from "react";
 import { Pencil, Tags, X, Check, BookOpen } from "lucide-react";
@@ -81,7 +81,7 @@ export default function ArticleCategoriesIndex({ categories }: { categories: { d
                                     <tr>
                                         <td colSpan={3} className="py-12 text-center text-body-text">
                                             <div className="flex flex-col items-center justify-center">
-                                                <Tags className="h-6 w-6 text-body-text/60" />
+                                                <Tags className="h-6 w-6 text-slate" />
                                                 <p className="mt-2 text-sm font-semibold text-navy">Belum ada kategori artikel</p>
                                                 <p className="text-xs text-body-text">Buat kategori pertama Anda melalui formulir di samping.</p>
                                             </div>

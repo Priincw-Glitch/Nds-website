@@ -1,4 +1,4 @@
-﻿import { Head, Link, useForm } from "@inertiajs/react";
+import { Head, Link, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { ArrowLeft, Save, ExternalLink, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -22,7 +22,7 @@ export default function ServiceForm({ service }: Props) {
     const [heroBgFailed, setHeroBgFailed] = useState(false);
     const [removeHeroBackground, setRemoveHeroBackground] = useState(false);
 
-    const { data, setData, put, processing, errors } = useForm({
+    const { data, setData, post, transform, processing, errors } = useForm({
         name: service.name || "",
         short_description: service.short_description || "",
         is_published: service.is_published ?? true,
@@ -62,7 +62,7 @@ export default function ServiceForm({ service }: Props) {
             return;
         }
         if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-            setHeroFileError("Format background harus JPG, PNG, atau WebP.");
+            setHeroFileError("Format background harus JPG, JPEG, PNG, atau WebP.");
             e.target.value = "";
             return;
         }
@@ -88,7 +88,8 @@ export default function ServiceForm({ service }: Props) {
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        put(route("admin.services.update", service.id), { forceFormData: true });
+        transform((payload) => ({ ...payload, _method: "put" }));
+        post(route("admin.services.update", service.id), { forceFormData: true });
     };
 
     useEffect(() => {
@@ -101,8 +102,6 @@ export default function ServiceForm({ service }: Props) {
     const currentImage = service.image ? storageUrl(service.image) : null;
     const shownImage = previewUrl || currentImage;
     const currentHeroBg = service.hero_background_image ? storageUrl(service.hero_background_image) : null;
-    // Setelah admin menekan hapus, preview lama disembunyikan walau belum disimpan.
-    // Gambar yang gagal dimuat jatuh ke placeholder, bukan ikon rusak.
     const shownHeroBg = heroBgFailed ? null : heroPreviewUrl || (removeHeroBackground ? null : currentHeroBg);
     const heroBgMissingText = heroBgFailed
         ? "Background tersimpan tidak dapat dimuat. Unggah ulang untuk menggantinya."
@@ -144,7 +143,7 @@ export default function ServiceForm({ service }: Props) {
                     <div className="mt-6 grid gap-5 sm:grid-cols-2">
                         <div className="sm:col-span-2">
                             <label htmlFor="service-name" className="label">
-                                Nama Layanan <span className="text-red-600">*</span>
+                                Nama Layanan <span className="text-danger-fg">*</span>
                             </label>
                             <input
                                 id="service-name"
@@ -241,7 +240,7 @@ export default function ServiceForm({ service }: Props) {
                                         type="checkbox"
                                         checked={data.is_published}
                                         onChange={(e) => setData("is_published", e.target.checked)}
-                                        className="h-4 w-4 rounded text-tech-blue focus:ring-tech-blue"
+                                        className="h-4 w-4 rounded text-tech-blue focus:ring-primary"
                                     />
                                     <span>Tampilkan di website publik</span>
                                 </label>
@@ -254,8 +253,6 @@ export default function ServiceForm({ service }: Props) {
                     </div>
                 </div>
 
-                {/* Background Hero: gambar individual layanan ini, terpisah
-                    dari thumbnail dan gambar section konten. */}
                 <div className="rounded-2xl border border-border-soft bg-white p-6 shadow-subtle">
                     <h2 className="text-lg font-bold text-navy">Background Hero</h2>
                     <p className="mt-1 text-xs leading-relaxed text-body-text">
@@ -288,7 +285,7 @@ export default function ServiceForm({ service }: Props) {
                             <input
                                 id="service-hero-background"
                                 type="file"
-                                accept="image/png,image/jpeg,image/jpg,image/webp"
+                                accept="image/jpeg,image/jpg,image/png,image/webp"
                                 onChange={handleHeroBgChange}
                                 className="hidden"
                             />
@@ -312,9 +309,9 @@ export default function ServiceForm({ service }: Props) {
                         </div>
 
                         <p className="form-hint mt-3">
-                            Format: <span className="font-semibold text-navy">PNG, JPG, WEBP</span>. Maksimal ukuran:
+                            Format: <span className="font-semibold text-navy">JPG, JPEG, PNG, WEBP</span>. Maksimal ukuran:
                             <span className="font-semibold text-navy"> 4 MB</span>. Rekomendasi resolusi:
-                            <span className="font-semibold text-navy"> minimal 1920 × 1080 px</span>.
+                            <span className="font-semibold text-navy"> 1920 × 1080 px</span>.
                         </p>
                         {(heroFileError || errors.hero_background_image) && (
                             <p className="form-error">{heroFileError || errors.hero_background_image}</p>

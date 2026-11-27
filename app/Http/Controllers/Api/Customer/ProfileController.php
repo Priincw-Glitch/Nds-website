@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\ActivityLog;
 use App\Models\CustomerProfile;
+use App\Support\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -100,10 +101,32 @@ class ProfileController extends Controller
             ], 422);
         }
 
-        $user->update(['password' => Hash::make($request->password)]);
+        if ($message = PasswordPolicy::cooldownMessage($user)) {
+            return response()->json([
+                'message' => $message,
+                'errors' => ['password' => [$message]],
+            ], 422);
+        }
 
-        ActivityLog::log('password_change', 'Customer changed password via mobile', $user);
+        PasswordPolicy::applySelfPasswordChange($user, (string) $request->password);
 
-        return response()->json(['message' => 'Password berhasil diperbarui.']);
+        // Password berubah: seluruh token Sanctum dicabut, termasuk token yang
+        // sedang dipakai, sehingga aplikasi wajib login ulang.
+        $user->revokeAllTokens();
+        $user->terminateAllSessions();
+
+        ActivityLog::record(
+            'password_change_self',
+            'Customer mengubah password sendiri melalui aplikasi mobile.',
+            $user,
+            ['method' => 'mobile'],
+            $user,
+            $request,
+        );
+
+        return response()->json([
+            'message' => 'Password berhasil diperbarui. Seluruh sesi berakhir; silakan login kembali.',
+            'require_relogin' => true,
+        ]);
     }
 }

@@ -1,6 +1,7 @@
 import { Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import {
+    ArrowRight,
     ChevronRight,
     ListChecks,
     Workflow,
@@ -10,6 +11,7 @@ import {
 import { Seo } from "@/Components/Seo";
 import { storageUrl } from "@/utils/assets";
 import { SectionHeading } from "@/Components/SectionHeading";
+import { Button } from "@/Components/ui/button";
 import { ServiceHero } from "@/Components/ServiceHero";
 import { ServiceSectionRenderer } from "@/Components/service/ServiceSections";
 import { ServiceIcon } from "@/Components/ServiceIcon";
@@ -37,12 +39,12 @@ function resolveImage(value?: string | null): string | undefined {
     return storageUrl(path);
 }
 
-function ServiceDetailView({ service, related }: ServiceDetailProps) {
+function ServiceDetailView({ service, related, settings }: ServiceDetailProps) {
     useHeroAnimation();
     useGsapReveal();
 
     // Background hero individual layanan. Kosong berarti hero memakai warna
-    // navy polos — tanpa fallback gambar kategori atau gambar layanan lain.
+    // navy polos, tanpa fallback gambar kategori atau gambar layanan lain.
     const heroBgImage = resolveImage(service.hero_background_image) ?? null;
 
     const visibleSections = (service.sections ?? []).filter(
@@ -51,6 +53,7 @@ function ServiceDetailView({ service, related }: ServiceDetailProps) {
     const view = visibleSections.length > 0
         ? <SectionedView service={service} related={related} heroBgImage={heroBgImage} />
         : <LegacyDetailView service={service} related={related} heroBgImage={heroBgImage} />;
+    const hasCtaBanner = visibleSections.some((section) => section.type === "cta_banner");
 
     return (
         <>
@@ -59,6 +62,7 @@ function ServiceDetailView({ service, related }: ServiceDetailProps) {
                 description={service.meta_description || service.short_description || undefined}
             />
             {view}
+            {!hasCtaBanner && <ServiceConsultCta service={service} companyName={settings?.company_name || "NDS"} />}
         </>
     );
 }
@@ -150,7 +154,7 @@ function LegacyDetailView({
                 <div className="container-nds grid gap-14 lg:grid-cols-3 items-start">
                     <div className="lg:col-span-2 space-y-12">
                         <div>
-                            <SectionHeading title={`Pendekatan Kami untuk ${service.name}`} />
+                            <SectionHeading title="Tentang Layanan Ini" />
                             <div className="gsap-reveal mt-6 space-y-4 text-sm leading-relaxed text-body-text sm:text-base">
                                 {contentParas.length > 0 ? (
                                     contentParas.map((para, i) => <p key={i}>{para}</p>)
@@ -164,13 +168,13 @@ function LegacyDetailView({
                             <div className="gsap-reveal rounded-2xl border border-border-soft bg-light-gray/60 p-6 sm:p-8 shadow-subtle">
                                 <h3 className="flex items-center gap-2.5 text-base font-bold text-navy sm:text-lg">
                                     <CheckCircle2 className="h-5 w-5 text-tech-blue" />
-                                    <span>Manfaat Utama bagi Operasional Anda</span>
+                                    <span>Manfaat bagi Bisnis</span>
                                 </h3>
                                 <ul className="mt-5 grid gap-3 sm:grid-cols-2">
                                     {benefits.map((b) => (
                                         <li
                                             key={b}
-                                            className="flex items-start gap-3 rounded-xl border border-border-soft bg-white p-4 text-xs sm:text-sm text-body-dark shadow-2xs"
+                                            className="flex items-start gap-3 rounded-xl border border-border-soft bg-white p-4 text-sm text-body-dark shadow-2xs"
                                         >
                                             <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-tech-blue" />
                                             <span>{b}</span>
@@ -188,7 +192,7 @@ function LegacyDetailView({
                                 </h3>
                                 <div className="mt-5 divide-y divide-border-soft rounded-2xl border border-border-soft bg-white shadow-subtle overflow-hidden">
                                     {scope.map((s, idx) => (
-                                        <div key={s} className="flex items-start gap-3.5 p-4 text-xs sm:text-sm text-body-dark hover:bg-navy/5 transition-colors">
+                                        <div key={s} className="flex items-start gap-3.5 p-4 text-sm text-body-dark hover:bg-navy/5 transition-colors">
                                             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-tech-blue/10 text-[11px] font-bold text-tech-blue">
                                                 {idx + 1}
                                             </span>
@@ -209,7 +213,7 @@ function LegacyDetailView({
                                     {workflow.map((step, i) => (
                                         <div
                                             key={step}
-                                            className="flex items-start gap-4 rounded-xl border border-border-soft bg-white p-4 shadow-subtle hover:border-tech-blue/30 transition-colors"
+                                            className="flex items-start gap-4 rounded-xl border border-border-soft bg-white p-4 shadow-subtle hover:border-primary/20 transition-colors"
                                         >
                                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-navy text-xs font-bold text-white shadow-xs">
                                                 {i + 1}
@@ -227,7 +231,7 @@ function LegacyDetailView({
                             <div className="gsap-reveal">
                                 <h3 className="flex items-center gap-2.5 text-base font-bold text-navy sm:text-lg mb-5">
                                     <HelpCircle className="h-5 w-5 text-tech-blue" />
-                                    <span>Pertanyaan yang Sering Diajukan (FAQ)</span>
+                                    <span>Pertanyaan Umum</span>
                                 </h3>
                                 <Accordion type="single" collapsible className="w-full">
                                     {faq.map((f, idx) => (
@@ -241,14 +245,54 @@ function LegacyDetailView({
                         )}
                     </div>
 
-                    {/* CTA konsultasi sudah ada di hero, jadi rail ini hanya memuat
-                        layanan terkait tanpa mengulang ajakan yang sama. */}
+                    {/* Rail ini hanya memuat layanan terkait supaya ajakan konsultasi
+                        tetap punya satu tempat di heroes dan di penutup halaman. */}
                     <aside className="lg:col-span-1 lg:sticky lg:top-24">
                         <RelatedCard related={related} />
                     </aside>
                 </div>
             </section>
         </>
+    );
+}
+
+function ServiceConsultCta({
+    service,
+    companyName,
+}: {
+    service: ServiceItem;
+    companyName: string;
+}) {
+    const ctaHref = service.hero_cta_url?.trim() || route("contact", { service: service.slug });
+    const ctaLabel = service.hero_cta_text?.trim() || "Konsultasi Layanan Ini";
+    const internal = ctaHref.startsWith("/");
+
+    return (
+        <section className="border-t border-border-soft bg-light-gray py-16 lg:py-20">
+            <div className="container-nds grid gap-8 lg:grid-cols-12 lg:items-center">
+                <div className="lg:col-span-7">
+                    <h2 className="heading-2 text-balance">Butuh pembahasan lebih lanjut?</h2>
+                    <p className="mt-4 max-w-2xl text-sm leading-relaxed text-body-text sm:text-base">
+                        Ceritakan kebutuhan Anda. {companyName} membantu menentukan ruang lingkup dan langkah berikutnya.
+                    </p>
+                </div>
+                <div className="flex lg:col-span-4 lg:col-start-9 lg:justify-end">
+                    <Button asChild size="lg" className="w-full font-bold sm:w-auto">
+                        {internal ? (
+                            <Link href={ctaHref}>
+                                <span>{ctaLabel}</span>
+                                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                            </Link>
+                        ) : (
+                            <a href={ctaHref}>
+                                <span>{ctaLabel}</span>
+                                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                            </a>
+                        )}
+                    </Button>
+                </div>
+            </div>
+        </section>
     );
 }
 
@@ -279,7 +323,7 @@ function RelatedRail({ related }: { related: ServiceItem[] }) {
                         <Link
                             key={r.id}
                             href={route("services.show", r.slug)}
-                            className="group rounded-2xl border border-border-soft bg-white p-5 shadow-subtle transition-shadow hover:shadow-md"
+                            className="group rounded-2xl border border-border-soft bg-white p-5 shadow-subtle transition-all hover:border-primary/30 hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                         >
                             <div className="flex items-center gap-2.5">
                                 <ServiceIcon name={r.icon} className="h-4 w-4 text-tech-blue" />
@@ -288,7 +332,7 @@ function RelatedRail({ related }: { related: ServiceItem[] }) {
                             {r.short_description && (
                                 <p className="mt-2 text-xs leading-relaxed text-body-text">{r.short_description}</p>
                             )}
-                            <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-tech-blue">
+                            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary">
                                 Selengkapnya
                                 <ChevronRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                             </span>
@@ -304,13 +348,13 @@ function RelatedLink({ service }: { service: ServiceItem }) {
     return (
         <Link
             href={route("services.show", service.slug)}
-            className="group flex items-center justify-between py-3 text-xs font-semibold text-navy hover:text-tech-blue transition-colors"
+            className="group flex items-center justify-between py-3 text-sm font-semibold text-navy hover:text-primary transition-colors"
         >
             <div className="flex items-center gap-2.5">
                 <ServiceIcon name={service.icon} className="h-4 w-4 text-tech-blue" />
                 <span>{service.name}</span>
             </div>
-            <ChevronRight className="h-3.5 w-3.5 text-body-text/60 transition-transform group-hover:translate-x-0.5 group-hover:text-tech-blue" />
+            <ChevronRight className="h-3.5 w-3.5 text-slate transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
         </Link>
     );
 }

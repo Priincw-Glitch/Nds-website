@@ -4,26 +4,26 @@ import { Slot } from "@radix-ui/react-slot";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all duration-300 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer active:scale-[0.98] active:transition-transform",
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all duration-300 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-[var(--opacity-disabled)] select-none cursor-pointer active:scale-[0.98] active:transition-transform",
     {
         variants: {
             variant: {
                 primary:
-                    "border border-transparent bg-tech-blue text-white hover:bg-tech-blue-hover hover:border-white/20",
+                    "border border-transparent bg-primary text-white hover:bg-primary-hover hover:border-primary-hover active:bg-primary-active",
                 primaryOnDark:
-                    "border border-transparent bg-tech-blue text-white hover:bg-tech-blue-hover hover:border-white/20",
+                    "border border-white bg-white text-navy hover:border-light-gray hover:bg-light-gray active:bg-white",
                 navy:
-                    "bg-navy text-white border border-transparent hover:bg-navy/85 hover:border-navy/40 hover:backdrop-blur-sm",
+                    "bg-primary text-white border border-transparent hover:bg-primary-hover hover:border-primary-hover active:bg-primary-active",
                 secondary:
-                    "border border-border-soft bg-transparent text-navy hover:bg-tech-blue/8 hover:border-border-strong",
+                    "border border-border-soft bg-transparent text-navy hover:bg-electric-light hover:border-border-strong",
                 outline:
-                    "border border-border-soft bg-transparent text-navy hover:bg-tech-blue/8 hover:border-border-strong",
+                    "border border-border-soft bg-transparent text-navy hover:bg-electric-light hover:border-border-strong",
                 outlineLight:
-                    "border border-white/25 bg-white/5 text-white hover:border-electric-light/50 hover:bg-electric-light/10 backdrop-blur-xs",
+                    "border border-white/30 bg-white/5 text-white hover:border-white/60 hover:bg-white/10 focus-visible:ring-focus-ring-on-dark",
                 ghost:
-                    "bg-transparent text-body-text hover:bg-tech-blue/8 hover:text-tech-blue-hover",
+                    "bg-transparent text-body-text hover:bg-electric-light hover:text-primary",
                 link:
-                    "text-tech-blue underline-offset-4 hover:underline p-0 h-auto font-medium",
+                    "text-primary underline-offset-4 hover:text-primary-hover hover:underline p-0 h-auto font-medium",
             },
             size: {
                 default: "h-11 px-5 py-2 min-w-[88px] touch-target",

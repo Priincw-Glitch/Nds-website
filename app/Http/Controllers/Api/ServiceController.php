@@ -16,7 +16,7 @@ class ServiceController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Service::published()->with('category');
+        $query = Service::published()->fixed()->with('category');
 
         if ($request->filled('q')) {
             $q = trim($request->input('q'));
@@ -49,7 +49,7 @@ class ServiceController extends Controller
 
     public function show(string $slug): JsonResponse
     {
-        $service = Service::published()
+        $service = Service::published()->fixed()
             ->with(['category', 'sections' => fn ($q) => $q->where('is_visible', true)->orderBy('sort_order')])
             ->where('slug', $slug)
             ->first();

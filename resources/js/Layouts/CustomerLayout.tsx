@@ -17,6 +17,7 @@ import {
     CheckCircle2,
     AlertCircle,
     Wrench,
+    MonitorSmartphone,
 } from "lucide-react";
 
 /**
@@ -121,6 +122,7 @@ export default function CustomerLayout({ children, title }: { children: ReactNod
         { label: "Layanan Saya", href: route("customer.services.index"), icon: Wrench },
         { label: "Support Chat", href: route("customer.support.index"), icon: MessageSquare },
         { label: "Notifications", href: route("customer.notifications.index"), icon: Bell },
+        { label: "Perangkat & Sesi", href: route("customer.sessions.index"), icon: MonitorSmartphone },
         { label: "My Profile", href: route("customer.profile"), icon: User },
     ];
 
@@ -170,7 +172,7 @@ export default function CustomerLayout({ children, title }: { children: ReactNod
 
                 {/* Navigation Menu */}
                 <div className="no-scrollbar flex-1 overflow-y-auto px-4 py-5">
-                    <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-white/40">Portal Pelanggan</p>
+                    <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-white/70">Portal Pelanggan</p>
                     <nav className="mt-2 space-y-1">
                         {navItems.map((item) => {
                             const active =
@@ -315,15 +317,15 @@ export default function CustomerLayout({ children, title }: { children: ReactNod
                 {/* Page Main Content */}
                 <main className="flex-1 p-4 sm:p-6 lg:p-8">
                     {flash?.success && !dismissFlash && (
-                        <div className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/90 p-4 text-emerald-900 shadow-xs">
+                        <div className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-success-border bg-success-bg p-4 text-success-fg shadow-xs">
                             <div className="flex items-center gap-2.5">
-                                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                                <CheckCircle2 className="h-5 w-5 shrink-0 text-success-fg" />
                                 <p className="text-sm font-medium">{flash.success}</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setDismissFlash(true)}
-                                className="text-emerald-700 hover:text-emerald-900"
+                                className="text-success-fg hover:text-navy"
                                 aria-label="Tutup notifikasi"
                             >
                                 <X className="h-4 w-4" />
@@ -331,15 +333,15 @@ export default function CustomerLayout({ children, title }: { children: ReactNod
                         </div>
                     )}
                     {flash?.error && !dismissFlash && (
-                        <div className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50/90 p-4 text-red-900 shadow-xs">
+                        <div className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-danger-border bg-danger-bg p-4 text-danger-fg shadow-xs">
                             <div className="flex items-center gap-2.5">
-                                <AlertCircle className="h-5 w-5 shrink-0 text-red-600" />
+                                <AlertCircle className="h-5 w-5 shrink-0 text-danger-fg" />
                                 <p className="text-sm font-medium">{flash.error}</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setDismissFlash(true)}
-                                className="text-red-700 hover:text-red-900"
+                                className="text-danger-fg hover:text-navy"
                                 aria-label="Tutup peringatan"
                             >
                                 <X className="h-4 w-4" />

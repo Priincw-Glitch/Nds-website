@@ -38,8 +38,8 @@ class ServiceSectionPresets
         return [
             [
                 'type' => 'image_text',
-                'title' => 'Website yang Dirancang untuk Mengembangkan Bisnis Anda.',
-                'description' => "Setiap bisnis membutuhkan kehadiran digital yang mampu merepresentasikan identitas, menjangkau pelanggan, dan mendukung aktivitas operasional.\n\nNDS menghadirkan solusi pengembangan website yang disesuaikan dengan kebutuhan dan tujuan bisnis, mulai dari website perusahaan hingga aplikasi berbasis web.",
+                'title' => 'Website untuk Pertumbuhan Bisnis Anda',
+                'description' => 'NDS membangun website perusahaan, landing page, portal, dan aplikasi web sesuai kebutuhan bisnis. Setiap proyek memakai arsitektur bersih, desain responsif, dan optimasi kecepatan.',
                 'layout_variant' => 'image_right',
                 'payload' => ['show_image' => true],
                 'image' => null, // pakai gambar layanan
@@ -47,8 +47,8 @@ class ServiceSectionPresets
             ],
             [
                 'type' => 'feature_grid',
-                'title' => 'Satu Layanan, Beragam Solusi Digital.',
-                'description' => 'Jenis website dan web application yang dapat kami kembangkan.',
+                'title' => 'Jenis Website dan Aplikasi Web',
+                'description' => null,
                 'layout_variant' => 'numbered_rows',
                 'payload' => [
                     'style' => 'rows',
@@ -64,7 +64,7 @@ class ServiceSectionPresets
             ],
             [
                 'type' => 'feature_grid',
-                'title' => 'Dibangun dengan Standar Pengembangan Modern.',
+                'title' => 'Standar Pengembangan',
                 'description' => null,
                 'layout_variant' => 'columns',
                 'payload' => [
@@ -82,8 +82,8 @@ class ServiceSectionPresets
             ],
             [
                 'type' => 'process_timeline',
-                'title' => 'Bagaimana Kami Mewujudkan Proyek Anda?',
-                'description' => 'Lima tahap yang kami jalankan dari konsultasi awal sampai dukungan setelah website diluncurkan.',
+                'title' => 'Tahapan Pengerjaan',
+                'description' => 'Dari konsultasi awal sampai dukungan setelah website diluncurkan.',
                 'layout_variant' => 'horizontal',
                 'payload' => [
                     'orientation' => 'horizontal',
@@ -99,7 +99,7 @@ class ServiceSectionPresets
             ],
             [
                 'type' => 'benefit_list',
-                'title' => 'Lebih dari Sekadar Website.',
+                'title' => 'Manfaat bagi Bisnis',
                 'description' => null,
                 'layout_variant' => 'numbered_rows',
                 'payload' => [
@@ -117,14 +117,12 @@ class ServiceSectionPresets
             ...self::legacyFaqSection($service, 60),
             [
                 'type' => 'cta_banner',
-                'title' => 'Siap membangun website untuk bisnis Anda?',
-                'description' => 'Diskusikan kebutuhan website Anda bersama konsultan NDS.',
+                'title' => 'Bahas kebutuhan website Anda',
+                'description' => 'Konsultasikan kebutuhan dan estimasi penerapan bersama tim NDS.',
                 'layout_variant' => 'dark',
                 'payload' => [
-                    'cta_text' => 'Jadwalkan Diskusi',
+                    'cta_text' => 'Konsultasi Sekarang',
                     'cta_url' => '/contact',
-                    'secondary_cta_text' => 'Lihat Layanan Lain',
-                    'secondary_cta_url' => '/services',
                 ],
                 'sort_order' => 70,
             ],
@@ -240,7 +238,7 @@ class ServiceSectionPresets
         if ($benefits !== []) {
             $sections[] = [
                 'type' => 'benefit_list',
-                'title' => 'Manfaat Utama bagi Operasional Anda',
+                'title' => 'Manfaat bagi Bisnis',
                 'description' => null,
                 'layout_variant' => $plan['benefit_variant'],
                 'payload' => ['style' => $plan['benefit_style'], 'items' => $benefitItems],
@@ -254,14 +252,12 @@ class ServiceSectionPresets
             ...self::legacyFaqSection($service, $order),
             [
                 'type' => 'cta_banner',
-                'title' => 'Butuh solusi ' . $service->name . ' untuk bisnis Anda?',
-                'description' => 'Konsultasikan kebutuhan dan estimasi penerapan bersama konsultan NDS.',
+                'title' => 'Bahas kebutuhan ' . $service->name . ' Anda',
+                'description' => 'Konsultasikan kebutuhan dan estimasi penerapan bersama tim NDS.',
                 'layout_variant' => 'dark',
                 'payload' => [
-                    'cta_text' => 'Jadwalkan Diskusi',
+                    'cta_text' => 'Konsultasi Sekarang',
                     'cta_url' => '/contact',
-                    'secondary_cta_text' => 'Lihat Layanan Lain',
-                    'secondary_cta_url' => '/services',
                 ],
                 'sort_order' => $order + 10,
             ],

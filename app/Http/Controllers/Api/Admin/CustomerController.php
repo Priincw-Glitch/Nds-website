@@ -5,19 +5,25 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CustomerResource;
 use App\Http\Resources\UserResource;
+use App\Models\AccountLockEvent;
 use App\Models\ActivityLog;
 use App\Models\CustomerProfile;
 use App\Models\CustomerRegistration;
 use App\Models\Notification;
 use App\Models\PromoPurchase;
 use App\Models\User;
+use App\Support\AccountLockReason;
+use App\Support\DeviceInfo;
 use App\Support\PasswordResetLink;
+use App\Support\UserSessionManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password as PasswordRules;
 
 /**
  * Manajemen pelanggan via aplikasi mobile admin. Alur pembuatan akun
@@ -79,12 +85,14 @@ class CustomerController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
-            'phone' => 'required|string|max:20',
+            'username' => ['required', 'string', 'min:3', 'max:50', 'alpha_dash', 'unique:users,username'],
+            'password' => ['required', 'confirmed', PasswordRules::defaults()],
+            'phone' => 'nullable|string|max:20',
             'address' => 'nullable|string',
             'city' => 'nullable|string|max:255',
             'province' => 'nullable|string|max:255',
             'postal_code' => 'nullable|string|max:10',
-            'status' => 'required|in:active,pending,suspended,inactive',
+            'status' => 'required|in:active,inactive',
             'promo_id' => 'nullable|exists:promos,id',
             'purchase_date' => 'nullable|required_with:promo_id|date',
             'purchase_status' => 'nullable|required_with:promo_id|in:pending,paid,cancelled',
@@ -94,15 +102,17 @@ class CustomerController extends Controller
         DB::beginTransaction();
 
         try {
-            // Kata sandi awal acak yang tidak pernah ditampilkan ke siapa pun;
-            // pelanggan membuat sendiri lewat tautan reset sekali pakai.
+            // Password awal manual dari Admin; role selalu customer.
             $user = User::create([
                 'name' => $request->name,
                 'email' => $request->email,
+                'username' => $request->username,
                 'phone' => $request->phone,
-                'password' => Hash::make(Str::random(40)),
+                'password' => $request->password,
                 'role' => 'customer',
                 'status' => $request->status,
+                'status_changed_at' => now(),
+                'status_changed_by' => $request->user()->id,
             ]);
 
             $code = CustomerProfile::where('customer_code', 'like', 'USER%')
@@ -133,10 +143,17 @@ class CustomerController extends Controller
                 'user_id' => $user->id,
                 'type' => 'account_activated',
                 'title' => 'Akun Anda Telah Dibuat',
-                'message' => 'Akun pelanggan Anda telah dibuat oleh admin. Buka tautan pembuatan kata sandi yang kami kirim ke email Anda untuk membuat kata sandi sendiri.',
+                'message' => 'Akun pelanggan Anda telah dibuat oleh admin NDS. Gunakan email atau username serta password awal yang diberikan admin untuk masuk.',
             ]);
 
-            ActivityLog::log('customer_created', "Admin created customer account via mobile: {$user->name}", $user);
+            ActivityLog::record(
+                'customer_created',
+                "Admin membuat akun pelanggan via mobile: {$user->name}",
+                $user,
+                ['status' => $user->status],
+                $request->user(),
+                $request,
+            );
 
             DB::commit();
         } catch (\Exception $e) {
@@ -144,13 +161,8 @@ class CustomerController extends Controller
             return response()->json(['message' => 'Terjadi kesalahan saat membuat akun pelanggan.'], 500);
         }
 
-        $invited = $this->sendPasswordSetupLink($user);
-
         return response()->json([
-            'message' => $invited
-                ? "Akun pelanggan berhasil dibuat. Tautan pembuatan kata sandi telah dikirim ke {$user->email}."
-                : 'Akun pelanggan berhasil dibuat, tetapi email tautan kata sandi gagal dikirim. Periksa konfigurasi email lalu gunakan tombol kirim tautan kata sandi.',
-            'email_sent' => $invited,
+            'message' => 'Akun pelanggan berhasil dibuat. Sampaikan email/username dan password awal melalui kanal yang aman.',
             'data' => new CustomerResource($user->load('customerProfile')),
         ], 201);
     }
@@ -161,38 +173,231 @@ class CustomerController extends Controller
             return response()->json(['message' => 'Data pelanggan tidak ditemukan.'], 404);
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'required|string|max:20',
-            'status' => 'required|in:active,pending,suspended,inactive',
+            'phone' => 'nullable|string|max:20',
+            'status' => ['required', Rule::in(['active', 'inactive', 'locked'])],
+            'lock_reason_code' => [
+                'nullable',
+                'string',
+                Rule::in(AccountLockReason::codes()),
+                Rule::requiredIf($request->input('status') === 'locked'),
+            ],
+            'lock_reason_other' => [
+                'nullable',
+                'string',
+                'max:1000',
+                Rule::requiredIf(
+                    $request->input('status') === 'locked'
+                    && $request->input('lock_reason_code') === AccountLockReason::OTHER
+                ),
+            ],
+            'lock_note' => 'nullable|string|max:2000',
             'address' => 'nullable|string',
             'city' => 'nullable|string|max:255',
             'province' => 'nullable|string|max:255',
             'postal_code' => 'nullable|string|max:10',
         ]);
 
-        $customer->update([
-            'name' => $request->name,
-            'phone' => $request->phone,
-            'status' => $request->status,
-        ]);
+        $oldStatus = $customer->status;
+        $oldReasonCode = $customer->lock_reason_code;
+        $newStatus = $validated['status'];
+        $reasonCode = $newStatus === 'locked' ? $validated['lock_reason_code'] : null;
+        $reason = null;
 
-        CustomerProfile::updateOrCreate(
-            ['user_id' => $customer->id],
-            [
-                'address' => $request->address,
-                'city' => $request->city,
-                'province' => $request->province,
-                'postal_code' => $request->postal_code,
-            ]
-        );
+        if ($newStatus === 'locked') {
+            $reason = $reasonCode === AccountLockReason::OTHER
+                ? trim((string) $validated['lock_reason_other'])
+                : AccountLockReason::label($reasonCode);
+        }
 
-        ActivityLog::log('customer_updated', "Admin updated customer via mobile: {$customer->name}", $customer);
+        DB::beginTransaction();
+
+        try {
+            $customer->name = $validated['name'];
+            $customer->phone = $validated['phone'] ?? null;
+
+            if ($newStatus !== $oldStatus) {
+                $customer->status = $newStatus;
+                $customer->status_changed_at = now();
+                $customer->status_changed_by = $request->user()->id;
+
+                if ($newStatus === 'locked') {
+                    $customer->locked_at = now();
+                    $customer->lock_reason_code = $reasonCode;
+                    $customer->lock_reason = $reason;
+                    $customer->lock_note = $validated['lock_note'] ?? null;
+                } else {
+                    $customer->locked_at = null;
+                    $customer->lock_reason_code = null;
+                    $customer->lock_reason = null;
+                    $customer->lock_note = null;
+                }
+            } elseif ($newStatus === 'locked' && $reasonCode !== null) {
+                $reasonChanged = $reasonCode !== $oldReasonCode || $reason !== $customer->lock_reason;
+                $customer->lock_reason_code = $reasonCode;
+                $customer->lock_reason = $reason;
+                $customer->lock_note = $validated['lock_note'] ?? $customer->lock_note;
+
+                if ($reasonChanged) {
+                    AccountLockEvent::create([
+                        'user_id' => $customer->id,
+                        'admin_id' => $request->user()->id,
+                        'action' => 'reason_updated',
+                        'reason_code' => $reasonCode,
+                        'reason' => $reason,
+                        'note' => $validated['lock_note'] ?? null,
+                    ]);
+                }
+            }
+
+            $customer->save();
+
+            CustomerProfile::updateOrCreate(
+                ['user_id' => $customer->id],
+                [
+                    'address' => $validated['address'] ?? null,
+                    'city' => $validated['city'] ?? null,
+                    'province' => $validated['province'] ?? null,
+                    'postal_code' => $validated['postal_code'] ?? null,
+                ]
+            );
+
+            if ($newStatus === 'locked' && $oldStatus !== 'locked') {
+                AccountLockEvent::create([
+                    'user_id' => $customer->id,
+                    'admin_id' => $request->user()->id,
+                    'action' => 'locked',
+                    'reason_code' => $reasonCode,
+                    'reason' => $reason,
+                    'note' => $validated['lock_note'] ?? null,
+                ]);
+
+                $customer->terminateAllAuthentication();
+
+                ActivityLog::record(
+                    'account_locked',
+                    "Admin mengunci akun pelanggan via mobile: {$customer->name}",
+                    $customer,
+                    ['reason_code' => $reasonCode, 'reason' => $reason],
+                    $request->user(),
+                    $request,
+                );
+            } elseif ($oldStatus === 'locked' && $newStatus !== 'locked') {
+                ActivityLog::record(
+                    'account_unlocked',
+                    "Admin membuka kunci akun pelanggan via mobile: {$customer->name}",
+                    $customer,
+                    ['new_status' => $newStatus],
+                    $request->user(),
+                    $request,
+                );
+            } elseif ($newStatus !== $oldStatus) {
+                ActivityLog::record(
+                    'account_status_changed',
+                    "Admin mengubah status akun pelanggan via mobile: {$customer->name} ({$oldStatus} -> {$newStatus})",
+                    $customer,
+                    ['from' => $oldStatus, 'to' => $newStatus],
+                    $request->user(),
+                    $request,
+                );
+            } else {
+                ActivityLog::record(
+                    'customer_updated',
+                    "Admin memperbarui data pelanggan via mobile: {$customer->name}",
+                    $customer,
+                    [],
+                    $request->user(),
+                    $request,
+                );
+            }
+
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return response()->json(['message' => 'Terjadi kesalahan saat memperbarui data pelanggan.'], 500);
+        }
 
         return response()->json([
             'message' => 'Data pelanggan berhasil diperbarui.',
-            'data' => new CustomerResource($customer->load('customerProfile')),
+            'data' => new CustomerResource($customer->fresh()->load('customerProfile')),
         ]);
+    }
+
+    public function resetPassword(Request $request, User $customer): JsonResponse
+    {
+        if ($customer->role !== 'customer') {
+            return response()->json(['message' => 'Data pelanggan tidak ditemukan.'], 404);
+        }
+
+        $validated = $request->validate([
+            'password' => ['required', 'confirmed', PasswordRules::defaults()],
+        ]);
+
+        DB::beginTransaction();
+
+        try {
+            $customer->forceFill([
+                'password' => Hash::make($validated['password']),
+                'last_admin_password_reset_at' => now(),
+                'last_admin_password_reset_by' => $request->user()->id,
+            ])->save();
+
+            $customer->terminateAllAuthentication();
+
+            ActivityLog::record(
+                'admin_password_reset',
+                "Admin mereset password pelanggan via mobile: {$customer->name}",
+                $customer,
+                ['admin_id' => $request->user()->id],
+                $request->user(),
+                $request,
+            );
+
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return response()->json(['message' => 'Terjadi kesalahan saat mereset password pelanggan.'], 500);
+        }
+
+        return response()->json(['message' => 'Password pelanggan berhasil direset. Seluruh sesi dan token telah diakhiri.']);
+    }
+
+    public function sessions(Request $request, User $customer): JsonResponse
+    {
+        if ($customer->role !== 'customer') {
+            return response()->json(['message' => 'Data pelanggan tidak ditemukan.'], 404);
+        }
+
+        return response()->json(['data' => UserSessionManager::forUser($customer)]);
+    }
+
+    public function destroySession(Request $request, User $customer, string $session): JsonResponse
+    {
+        if ($customer->role !== 'customer') {
+            return response()->json(['message' => 'Data pelanggan tidak ditemukan.'], 404);
+        }
+
+        $row = UserSessionManager::findForUser($customer, $session);
+
+        if (! $row) {
+            return response()->json(['message' => 'Sesi tidak ditemukan.'], 404);
+        }
+
+        UserSessionManager::terminate($customer, $session);
+
+        ActivityLog::record(
+            'session_terminated',
+            "Admin mengakhiri sesi perangkat pelanggan via mobile: {$customer->name}",
+            $customer,
+            ['device' => DeviceInfo::label($row->user_agent)],
+            $request->user(),
+            $request,
+        );
+
+        return response()->json(['message' => 'Sesi perangkat berhasil diakhiri.']);
     }
 
     public function destroy(User $customer): JsonResponse
@@ -277,10 +482,13 @@ class CustomerController extends Controller
             $user = User::create([
                 'name' => $registration->name,
                 'email' => $registration->email,
+                'username' => $this->uniqueUsername(Str::before($registration->email, '@')),
                 'phone' => $registration->phone,
                 'password' => Hash::make(Str::random(40)),
                 'role' => 'customer',
                 'status' => 'active',
+                'status_changed_at' => now(),
+                'status_changed_by' => $request->user()->id,
             ]);
 
             CustomerProfile::create([
@@ -341,6 +549,20 @@ class CustomerController extends Controller
         ActivityLog::log('registration_rejected', "Admin rejected registration via mobile: {$registration->name}", $registration);
 
         return response()->json(['message' => 'Pendaftaran berhasil ditolak.']);
+    }
+
+    protected function uniqueUsername(string $base): string
+    {
+        $base = Str::slug($base, '_') ?: 'customer';
+        $candidate = $base;
+        $suffix = 1;
+
+        while (User::where('username', $candidate)->exists()) {
+            $candidate = $base . '_' . $suffix;
+            $suffix++;
+        }
+
+        return $candidate;
     }
 
     /**

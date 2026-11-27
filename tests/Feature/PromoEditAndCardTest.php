@@ -451,4 +451,64 @@ class PromoEditAndCardTest extends TestCase
 
         $response->assertSessionHasErrors(['end_date']);
     }
+
+    /**
+     * Test 15: Public Promo catalog returns section-based category groupings
+     */
+    public function test_promo_page_returns_categorized_sections_and_eligible_categories(): void
+    {
+        $cat1 = ServiceCategory::create(['name' => 'Web Development', 'slug' => 'web-development', 'sort_order' => 1]);
+        $cat2 = ServiceCategory::create(['name' => 'Network Management', 'slug' => 'network-management', 'sort_order' => 2]);
+        $emptyCat = ServiceCategory::create(['name' => 'Empty Service', 'slug' => 'empty-service', 'sort_order' => 3]);
+
+        Promo::create([
+            'title' => 'Web Promo 1',
+            'slug' => 'web-promo-1',
+            'service_category_id' => $cat1->id,
+            'is_active' => true,
+        ]);
+
+        Promo::create([
+            'title' => 'Network Promo 1',
+            'slug' => 'network-promo-1',
+            'service_category_id' => $cat2->id,
+            'is_active' => true,
+        ]);
+
+        $response = $this->get(route('promo'));
+        $response->assertOk();
+
+        $response->assertInertia(fn ($page) => $page
+            ->component('Promo')
+            ->has('categorySections', 2)
+            ->where('categorySections.0.slug', 'web-development')
+            ->where('categorySections.1.slug', 'network-management')
+            ->has('categories', 2)
+            ->has('promos')
+        );
+    }
+
+    /**
+     * Test 16: Admin can toggle show_on_home placement independently
+     */
+    public function test_admin_can_toggle_show_on_home_placement(): void
+    {
+        $this->actingAs($this->admin);
+
+        $promo = Promo::create([
+            'title' => 'Toggle Home Promo',
+            'slug' => 'toggle-home-promo',
+            'is_active' => true,
+            'show_on_home' => false,
+        ]);
+
+        $response = $this->post(route('admin.promos.toggle-home', $promo->id));
+        $response->assertRedirect();
+        $this->assertTrue($promo->fresh()->show_on_home);
+
+        // Toggle back to false
+        $response = $this->post(route('admin.promos.toggle-home', $promo->id));
+        $response->assertRedirect();
+        $this->assertFalse($promo->fresh()->show_on_home);
+    }
 }

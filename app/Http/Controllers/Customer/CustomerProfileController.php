@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\CustomerProfile;
+use App\Support\PasswordPolicy;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules;
@@ -22,6 +25,8 @@ class CustomerProfileController extends Controller
 
         return Inertia::render('Customer/Profile', [
             'user' => $user,
+            'passwordChangeAvailableAt' => $user->selfPasswordChangeAvailableAt()?->toIso8601String(),
+            'canChangePassword' => $user->canChangeOwnPassword(),
         ]);
     }
 
@@ -42,13 +47,11 @@ class CustomerProfileController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        // Update user basic info
         $user->update([
             'name' => $request->name,
             'phone' => $request->phone,
         ]);
 
-        // Update or create customer profile
         CustomerProfile::updateOrCreate(
             ['user_id' => $user->id],
             [
@@ -60,7 +63,6 @@ class CustomerProfileController extends Controller
             ]
         );
 
-        // Log activity
         ActivityLog::log('profile_update', 'Customer updated profile information', $user);
 
         return back()->with('success', 'Profil berhasil diperbarui.');
@@ -77,49 +79,63 @@ class CustomerProfileController extends Controller
 
         $user = $request->user();
 
-        // Delete old avatar
         if ($user->avatar) {
             Storage::disk('public')->delete($user->avatar);
         }
 
-        // Store new avatar
         $path = $request->file('avatar')->store('avatars', 'public');
 
         $user->update(['avatar' => $path]);
 
-        // Log activity
         ActivityLog::log('avatar_update', 'Customer updated avatar', $user);
 
         return back()->with('success', 'Foto profil berhasil diperbarui.');
     }
 
     /**
-     * Update password
+     * Update password. Perubahan mandiri dibatasi 30 hari dan mengakhiri
+     * seluruh sesi web serta token Sanctum.
      */
-    public function updatePassword(Request $request)
+    public function updatePassword(Request $request): RedirectResponse
     {
         $request->validate([
-            'current_password' => 'required',
+            'current_password' => ['required', 'string'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
         $user = $request->user();
 
-        // Check current password
-        if (!Hash::check($request->current_password, $user->password)) {
+        if (! Hash::check($request->current_password, $user->password)) {
             return back()->withErrors([
                 'current_password' => 'Password saat ini tidak sesuai.',
             ]);
         }
 
-        // Update password
-        $user->update([
-            'password' => Hash::make($request->password),
-        ]);
+        if ($message = PasswordPolicy::cooldownMessage($user)) {
+            return back()->withErrors(['password' => $message]);
+        }
 
-        // Log activity
-        ActivityLog::log('password_change', 'Customer changed password', $user);
+        PasswordPolicy::applySelfPasswordChange($user, (string) $request->password);
 
-        return back()->with('success', 'Password berhasil diperbarui.');
+        // Urutan penting: akhiri sesi/token dulu, lalu keluarkan sesi saat ini.
+        $user->terminateAllAuthentication();
+
+        ActivityLog::record(
+            'password_change_self',
+            'Customer mengubah password sendiri.',
+            $user,
+            ['method' => 'web'],
+            $user,
+            $request,
+        );
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login')->with(
+            'status',
+            'Password berhasil diperbarui. Seluruh sesi dan perangkat lain telah dikeluarkan. Silakan login kembali.',
+        );
     }
 }

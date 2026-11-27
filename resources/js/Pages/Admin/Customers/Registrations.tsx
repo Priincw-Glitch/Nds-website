@@ -145,11 +145,11 @@ export default function Registrations({ registrations, filters }: Props) {
                                             </p>
                                         )}
                                         {registration.status === 'rejected' && registration.rejection_reason && (
-                                            <p className="mt-1 rounded-md bg-red-50 px-2.5 py-1.5 text-xs text-red-900">
+                                            <p className="mt-1 rounded-md bg-danger-bg px-2.5 py-1.5 text-xs text-danger-fg">
                                                 Alasan penolakan: {registration.rejection_reason}
                                             </p>
                                         )}
-                                        <p className="mt-1 text-[11px] text-body-text/60">
+                                        <p className="mt-1 text-[11px] text-slate">
                                             Diajukan{' '}
                                             {new Date(registration.created_at).toLocaleDateString('id-ID', {
                                                 day: 'numeric',
@@ -176,7 +176,7 @@ export default function Registrations({ registrations, filters }: Props) {
                                                     setRejectTarget(registration);
                                                     rejectForm.reset();
                                                 }}
-                                                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:border-red-300 hover:bg-red-500/10"
+                                                className="inline-flex items-center gap-1.5 rounded-lg border border-danger-border bg-white px-2.5 py-1.5 text-xs font-semibold text-danger-fg transition-colors hover:border-danger-fg hover:bg-danger-bg"
                                             >
                                                 <UserX className="h-3.5 w-3.5" />
                                                 <span>Tolak</span>

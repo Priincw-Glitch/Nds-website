@@ -15,6 +15,10 @@ class ServiceCoverage extends Model
         'city',
         'district',
         'province',
+        'province_code',
+        'regency_code',
+        'district_code',
+        'village_code',
         'service_id',
         'service_name',
         'status',
@@ -29,6 +33,11 @@ class ServiceCoverage extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    public function village(): BelongsTo
+    {
+        return $this->belongsTo(IndonesiaVillage::class, 'village_code', 'code');
     }
 
     public function scopeActive($query)

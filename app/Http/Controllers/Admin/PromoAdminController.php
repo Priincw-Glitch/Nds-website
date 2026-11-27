@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePromoRequest;
 use App\Http\Requests\UpdatePromoRequest;
 use App\Models\Promo;
+use App\Models\PromoCategory;
 use App\Models\ServiceCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,9 +37,15 @@ class PromoAdminController extends Controller
         if ($request->filled('category')) {
             $cat = $request->input('category');
             if (is_numeric($cat)) {
-                $query->where('service_category_id', $cat);
+                $query->where(function ($builder) use ($cat) {
+                    $builder->where('promo_category_id', $cat)
+                        ->orWhere('service_category_id', $cat);
+                });
             } else {
-                $query->whereHas('category', fn ($q) => $q->where('slug', $cat));
+                $query->where(function ($builder) use ($cat) {
+                    $builder->whereHas('promoCategory', fn ($q) => $q->where('slug', $cat))
+                        ->orWhereHas('category', fn ($q) => $q->where('slug', $cat));
+                });
             }
         }
 
@@ -77,8 +84,8 @@ class PromoAdminController extends Controller
             'inactive' => Promo::where('is_active', false)->count(),
         ];
 
-        // Daftar kategori layanan untuk tab / filter
-        $categories = ServiceCategory::withCount('promos')
+        // Daftar kategori promo untuk tab / filter / kelola kategori
+        $categories = PromoCategory::withCount('promos')
             ->orderBy('sort_order', 'asc')
             ->orderBy('name', 'asc')
             ->get();
@@ -93,7 +100,7 @@ class PromoAdminController extends Controller
 
     public function create(): Response
     {
-        $categories = ServiceCategory::orderBy('sort_order', 'asc')
+        $categories = PromoCategory::orderBy('sort_order', 'asc')
             ->orderBy('name', 'asc')
             ->get();
 
@@ -111,6 +118,14 @@ class PromoAdminController extends Controller
         $data['is_featured'] = $request->boolean('is_featured');
         $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
 
+        if ($request->has('promo_category_id')) {
+            $data['promo_category_id'] = $request->filled('promo_category_id') ? (int) $request->input('promo_category_id') : null;
+        }
+
+        if ($request->has('service_category_id')) {
+            $data['service_category_id'] = $request->filled('service_category_id') ? (int) $request->input('service_category_id') : null;
+        }
+
         if ($request->hasFile('image')) {
             $data['image'] = $request->file('image')->store('promos', 'public');
             Log::info('Upload gambar promo', ['promo' => $data['slug'] ?? $data['title'] ?? null, 'path' => $data['image']]);
@@ -124,12 +139,12 @@ class PromoAdminController extends Controller
 
     public function edit(Promo $promo): Response
     {
-        $categories = ServiceCategory::orderBy('sort_order', 'asc')
+        $categories = PromoCategory::orderBy('sort_order', 'asc')
             ->orderBy('name', 'asc')
             ->get();
 
         return Inertia::render('Admin/Promos/Form', [
-            'promo' => $promo->load('category'),
+            'promo' => $promo->load(['category', 'promoCategory']),
             'categories' => $categories,
         ]);
     }
@@ -161,6 +176,14 @@ class PromoAdminController extends Controller
             $data['sort_order'] = (int) $data['sort_order'];
         } else {
             unset($data['sort_order']);
+        }
+
+        if ($request->has('promo_category_id')) {
+            $data['promo_category_id'] = $request->filled('promo_category_id') ? (int) $request->input('promo_category_id') : null;
+        }
+
+        if ($request->has('service_category_id')) {
+            $data['service_category_id'] = $request->filled('service_category_id') ? (int) $request->input('service_category_id') : null;
         }
 
         // Gambar: unggah yang baru dulu, hapus yang lama hanya setelah
@@ -225,5 +248,18 @@ class PromoAdminController extends Controller
         Cache::forget('home_data');
 
         return redirect()->route('admin.promos.edit', $copy->id)->with('success', 'Promo berhasil diduplikasi. Silakan tinjau dan sesuaikan data promo salinan.');
+    }
+
+    /**
+     * Beralih penempatan promo di Beranda tanpa menghapus promo dari katalog publik.
+     */
+    public function toggleHome(Promo $promo): RedirectResponse
+    {
+        $promo->update(['show_on_home' => ! $promo->show_on_home]);
+        Cache::forget('home_data');
+
+        $action = $promo->show_on_home ? 'ditampilkan di' : 'dihapus dari';
+
+        return back()->with('success', "Promo '{$promo->title}' berhasil {$action} Beranda.");
     }
 }

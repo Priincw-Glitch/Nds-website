@@ -276,7 +276,7 @@ export function CenteredCardCarousel<T>({
 
     const scheduleAutoplay = useCallback(
         (delayMs = autoplayDelay) => {
-            if (!autoplay) return;
+            if (!autoplay || reducedRef.current) return;
             window.clearTimeout(autoplayTimer.current);
             autoplayTimer.current = window.setTimeout(function tick() {
                 if (phaseRef.current === "idle" && !hoverRef.current && !document.hidden) {
@@ -515,11 +515,17 @@ export function CenteredCardCarousel<T>({
         const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
         const sync = () => {
             reducedRef.current = mq.matches;
+            if (mq.matches) {
+                window.clearTimeout(autoplayTimer.current);
+                autoplayTimer.current = undefined;
+            } else if (phaseRef.current === "idle") {
+                scheduleAutoplay(Math.min(1000, autoplayDelay));
+            }
         };
         sync();
         mq.addEventListener("change", sync);
         return () => mq.removeEventListener("change", sync);
-    }, []);
+    }, [autoplayDelay, scheduleAutoplay]);
 
     useEffect(() => {
         const onVisibility = () => {
@@ -701,7 +707,7 @@ export function CenteredCardCarousel<T>({
                             aria-label="Slide sebelumnya"
                             aria-disabled={!canGoPrev()}
                             className={cn(
-                                "hidden sm:flex h-9 w-9 items-center justify-center rounded-full border bg-white text-navy shadow-xs transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue",
+                                "hidden sm:flex h-9 w-9 items-center justify-center rounded-full border bg-white text-navy shadow-xs transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                                 canGoPrev()
                                     ? "border-border-soft hover:border-navy hover:bg-navy hover:text-white"
                                     : "border-border-soft/40 text-navy/40 cursor-not-allowed opacity-50"
@@ -723,7 +729,7 @@ export function CenteredCardCarousel<T>({
                                         onClick={() => goTo(i)}
                                         aria-label={`Pindah ke slide ${i + 1}`}
                                         className={cn(
-                                            "h-2 rounded-full transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-1",
+                                            "h-2 rounded-full transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
                                             activeIdx === i ? "w-6 bg-tech-blue" : "w-2 bg-navy/20 hover:bg-navy/40"
                                         )}
                                     />
@@ -739,7 +745,7 @@ export function CenteredCardCarousel<T>({
                                         onClick={() => goTo(i)}
                                         aria-label={`Pindah ke slide ${i + 1}`}
                                         className={cn(
-                                            "h-2 rounded-full transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue focus-visible:ring-offset-1",
+                                            "h-2 rounded-full transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
                                             activeSlotRef.current === i ? "w-6 bg-tech-blue" : "w-2 bg-navy/20 hover:bg-navy/40"
                                         )}
                                     />
@@ -756,7 +762,7 @@ export function CenteredCardCarousel<T>({
                             aria-label="Slide berikutnya"
                             aria-disabled={!canGoNext()}
                             className={cn(
-                                "hidden sm:flex h-9 w-9 items-center justify-center rounded-full border bg-white text-navy shadow-xs transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tech-blue",
+                                "hidden sm:flex h-9 w-9 items-center justify-center rounded-full border bg-white text-navy shadow-xs transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                                 canGoNext()
                                     ? "border-border-soft hover:border-navy hover:bg-navy hover:text-white"
                                     : "border-border-soft/40 text-navy/40 cursor-not-allowed opacity-50"

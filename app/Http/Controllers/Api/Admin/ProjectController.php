@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\Project;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -31,7 +32,7 @@ class ProjectController extends Controller
             $query->where('category', $request->input('category'));
         }
 
-        $projects = $query->orderBy('sort_order')->orderByDesc('created_at')
+        $projects = $query->orderBy('sort_order')->orderBy('id')
             ->paginate($request->integer('per_page', 15) ?: 15);
 
         return response()->json([
@@ -50,7 +51,9 @@ class ProjectController extends Controller
         $data = $this->validated($request);
 
         $data['slug'] = $this->uniqueSlug($data['title']);
-        $data['is_published'] = $request->boolean('is_published');
+        // Klien mobile yang tidak mengirim is_published membuat proyek tayang,
+        // sama seperti checkbox pada form Admin Web yang tercentang default.
+        $data['is_published'] = $request->filled('is_published') ? $request->boolean('is_published') : true;
         $data['sort_order'] = $data['sort_order'] ?? 0;
 
         if ($request->hasFile('thumbnail')) {
@@ -58,6 +61,8 @@ class ProjectController extends Controller
         }
 
         $project = Project::create($data);
+
+        Cache::forget('home_data');
 
         ActivityLog::log('project_created', "Admin created project via mobile: {$project->title}", $project);
 
@@ -77,7 +82,10 @@ class ProjectController extends Controller
         $data = $this->validated($request);
 
         // Slug tidak berubah agar URL portofolio tetap stabil.
-        $data['is_published'] = $request->boolean('is_published');
+        // Field yang tidak dikirim klien tidak menurunkan proyek tayang jadi draf.
+        $data['is_published'] = $request->filled('is_published')
+            ? $request->boolean('is_published')
+            : $project->is_published;
         $data['sort_order'] = $data['sort_order'] ?? $project->sort_order;
 
         if ($request->hasFile('thumbnail')) {
@@ -98,6 +106,8 @@ class ProjectController extends Controller
 
         $project->update($data);
 
+        Cache::forget('home_data');
+
         ActivityLog::log('project_updated', "Admin updated project via mobile: {$project->title}", $project);
 
         return response()->json([
@@ -114,6 +124,8 @@ class ProjectController extends Controller
 
         ActivityLog::log('project_deleted', "Admin deleted project via mobile: {$project->title}", $project);
         $project->delete();
+
+        Cache::forget('home_data');
 
         return response()->json(['message' => 'Proyek portofolio berhasil dihapus.']);
     }

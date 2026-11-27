@@ -56,11 +56,11 @@ export default function ServicesIndex({ services }: Props) {
 
     const getStatusBadgeClass = (color: string) => {
         const colors = {
-            success: 'bg-green-100 text-green-700 border-green-200',
-            warning: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-            danger: 'bg-red-100 text-red-700 border-red-200',
-            info: 'bg-blue-100 text-blue-700 border-blue-200',
-            secondary: 'bg-gray-100 text-gray-700 border-gray-200',
+            success: 'bg-success-bg text-success-fg border-success-border',
+            warning: 'bg-warning-bg text-warning-fg border-warning-border',
+            danger: 'bg-danger-bg text-danger-fg border-danger-border',
+            info: 'bg-info-bg text-info-fg border-info-border',
+            secondary: 'bg-neutral-bg text-neutral-fg border-neutral-border',
         };
         return colors[color as keyof typeof colors] || colors.secondary;
     };
@@ -77,8 +77,8 @@ export default function ServicesIndex({ services }: Props) {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                     <div className="bg-white rounded-xl border border-border-soft p-6">
                         <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                                <CheckCircle className="w-6 h-6 text-green-600" />
+                            <div className="w-12 h-12 bg-success-bg rounded-lg flex items-center justify-center">
+                                <CheckCircle className="w-6 h-6 text-success-fg" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold text-navy">{activeServices.length}</p>
@@ -88,8 +88,8 @@ export default function ServicesIndex({ services }: Props) {
                     </div>
                     <div className="bg-white rounded-xl border border-border-soft p-6">
                         <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center">
-                                <Package className="w-6 h-6 text-gray-600" />
+                            <div className="w-12 h-12 bg-neutral-bg rounded-lg flex items-center justify-center">
+                                <Package className="w-6 h-6 text-neutral-fg" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold text-navy">{services.length}</p>
@@ -99,8 +99,8 @@ export default function ServicesIndex({ services }: Props) {
                     </div>
                     <div className="bg-white rounded-xl border border-border-soft p-6">
                         <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
-                                <AlertTriangle className="w-6 h-6 text-yellow-600" />
+                            <div className="w-12 h-12 bg-warning-bg rounded-lg flex items-center justify-center">
+                                <AlertTriangle className="w-6 h-6 text-warning-fg" />
                             </div>
                             <div>
                                 <p className="text-2xl font-bold text-navy">{inactiveServices.length}</p>
@@ -119,7 +119,7 @@ export default function ServicesIndex({ services }: Props) {
                                 <Link
                                     key={service.id}
                                     href={route('customer.services.show', service.id)}
-                                    className="group bg-white rounded-xl border border-border-soft p-6 hover:border-tech-blue/40 hover:shadow-card transition-all"
+                                    className="group bg-white rounded-xl border border-border-soft p-6 hover:border-tech-blue/40 hover:shadow-default transition-all"
                                 >
                                     <div className="flex items-start justify-between mb-4">
                                         <div className="w-12 h-12 bg-tech-blue/10 rounded-lg flex items-center justify-center group-hover:bg-tech-blue/20 transition-colors">
@@ -172,11 +172,11 @@ export default function ServicesIndex({ services }: Props) {
                                 <Link
                                     key={service.id}
                                     href={route('customer.services.show', service.id)}
-                                    className="group bg-white rounded-xl border border-border-soft p-6 hover:border-tech-blue/40 hover:shadow-card transition-all opacity-75 hover:opacity-100"
+                                    className="group bg-white rounded-xl border border-border-soft p-6 hover:border-tech-blue/40 hover:shadow-default transition-all opacity-75 hover:opacity-100"
                                 >
                                     <div className="flex items-start justify-between mb-4">
-                                        <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center">
-                                            <Package className="w-6 h-6 text-gray-600" />
+                                        <div className="w-12 h-12 bg-neutral-bg rounded-lg flex items-center justify-center">
+                                            <Package className="w-6 h-6 text-neutral-fg" />
                                         </div>
                                         <span
                                             className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border ${getStatusBadgeClass(service.status_color)}`}

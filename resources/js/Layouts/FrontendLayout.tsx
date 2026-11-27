@@ -5,8 +5,6 @@ import { Navbar } from "@/Components/Navbar";
 import { ToastProvider, useToast } from "@/Components/ui/toast";
 import { Footer } from "@/Components/Footer";
 import { TawkWidget } from "@/Components/TawkWidget";
-import { PromoPopup } from "@/Components/PromoPopup";
-import { useGsapReveal } from "@/hooks/useGsap";
 import { useLenis } from "@/hooks/useLenis";
 import { useSettingsListener } from "@/hooks/useSettingsListener";
 
@@ -44,13 +42,10 @@ function FlashToasts() {
 }
 
 export default function FrontendLayout({ children }: { children: ReactNode }) {
+    // Reveal dipasang per halaman, bukan di layout persisten: menjalankannya di
+    // dua tempat membuat dua ScrollTrigger untuk elemen yang sama saat load.
     useLenis();
-    useGsapReveal();
     useSettingsListener();
-
-    useEffect(() => {
-        window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-    }, []);
 
     // Scrollbar halaman disembunyikan di situs publik: tepi kanan section
     // gelap tampil bersih tanpa track terang. Class dilepas saat pindah ke
@@ -72,9 +67,6 @@ export default function FrontendLayout({ children }: { children: ReactNode }) {
                 <main className="flex-1">{children}</main>
                 <Footer />
                 <TawkWidget />
-                {/* Satu popup promo otomatis; layout bertahan saat navigasi Inertia,
-                    jadi popup tidak pernah dipasang ulang per halaman. */}
-                <PromoPopup />
             </div>
         </ToastProvider>
     );

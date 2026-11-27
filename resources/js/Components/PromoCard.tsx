@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
-import { ArrowUpRight, Clock, Tag } from "lucide-react";
+import { ArrowRight, Clock } from "lucide-react";
 import { waNumber } from "@/utils/waLink";
 import { storageUrl } from "@/utils/assets";
 import type { PromoItem } from "@/types";
@@ -326,37 +326,6 @@ export function resolvePromoCta(promo: PromoItem, isPreview = false): ResolvedCt
 }
 
 /**
- * Badge singkat di sudut gambar: merah untuk potongan harga, biru untuk
- * penawaran khusus (gratis instalasi, harga spesial) yang bukan nominal diskon.
- */
-export interface PromoBadge {
-    label: string;
-    tone: "discount" | "special";
-}
-
-export function getPromoBadge(promo: PromoItem): PromoBadge | null {
-    const pricing = getPromoPricingInfo(promo);
-    const text = `${promo.title} ${promo.description || ""}`.toLowerCase();
-
-    if (pricing.discountPercentage === 100) {
-        return { label: text.includes("instalasi") ? "Gratis Instalasi" : "Gratis", tone: "special" };
-    }
-    if (pricing.discountPercentage !== null && pricing.discountPercentage > 0) {
-        return { label: `Diskon ${pricing.discountPercentage}%`, tone: "discount" };
-    }
-    if (pricing.savingsAmount !== null && pricing.savingsAmount > 0) {
-        return { label: `Hemat ${formatRupiah(pricing.savingsAmount)}`, tone: "discount" };
-    }
-    if (promo.discount_type === "special_price") {
-        return { label: "Harga Spesial", tone: "special" };
-    }
-    if (text.includes("gratis") || text.includes("free")) {
-        return { label: text.includes("instalasi") ? "Gratis Instalasi" : "Gratis", tone: "special" };
-    }
-    return null;
-}
-
-/**
  * Hitung sisa waktu promo dari end_date. Tanggal tanpa jam dihitung sampai
  * akhir hari tersebut, sesuai cara Admin mengisi masa berlaku.
  */
@@ -383,7 +352,7 @@ export function getPromoCountdown(promo: PromoItem, now: number = Date.now()): s
 
 // Satu timer per kartu, cukup presisi menit. Timer membersihkan diri saat kartu
 // dilepas (pindah halaman / pagination).
-function usePromoNow(): number {
+export function usePromoNow(): number {
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         const timer = window.setInterval(() => setNow(Date.now()), 60000);
@@ -397,85 +366,161 @@ interface PromoCardProps {
     isFeatured?: boolean;
     isPreview?: boolean;
     className?: string;
-    /** "light" dipakai halaman Promo, "dark" tetap untuk Beranda. */
+    /** Varian gelap dipertahankan untuk pemakaian lama; halaman publik memakai "light". */
     variant?: "dark" | "light";
 }
 
-const CARD_TONES = {
-    dark: {
-        surface: "border-tech-blue/20 bg-navy shadow-[0_14px_32px_-24px_rgba(2,10,25,0.55)]",
-        hover: "hover:border-tech-blue/50 hover:shadow-[0_26px_50px_-24px_rgba(2,10,25,0.75)]",
-        media: "bg-[#0d1e3a]",
-        mediaIcon: "border-tech-blue/35 text-tech-blue",
-        mediaLabel: "text-white/65",
-        category: "text-blue-200/75",
-        title: "text-white",
-        description: "text-white/60",
-        divider: "border-white/10",
-        price: "text-white",
-        originalPrice: "text-white/60",
-        validity: "text-blue-200",
-    },
+const TONES = {
     light: {
-        surface: "border-border-soft bg-white shadow-[0_4px_20px_-2px_rgba(11,31,68,0.08)]",
-        hover: "hover:border-tech-blue/50 hover:shadow-[0_16px_36px_-6px_rgba(11,31,68,0.14)]",
-        media: "bg-light-blue",
-        mediaIcon: "border-tech-blue/35 text-tech-blue",
-        mediaLabel: "text-navy/75",
+        surface: "border-border-soft bg-white shadow-subtle",
+        hover: "hover:border-primary/30",
+        media: "bg-light-gray",
+        mediaNote: "text-slate",
         category: "text-tech-blue",
         title: "text-navy",
         description: "text-body-text",
         divider: "border-border-soft",
         price: "text-navy",
-        originalPrice: "text-slate-400",
-        validity: "text-slate-500",
+        originalPrice: "text-slate line-through",
+        savings: "text-crimson-dark",
+        validity: "text-body-text",
+        cta: "text-navy group-hover:text-primary",
+    },
+    dark: {
+        surface: "border-white/15 bg-navy shadow-subtle",
+        hover: "hover:border-white/35",
+        media: "bg-deep-navy",
+        mediaNote: "text-white/70",
+        category: "text-electric-light",
+        title: "text-white",
+        description: "text-white/75",
+        divider: "border-white/15",
+        price: "text-white",
+        originalPrice: "text-white/70 line-through",
+        savings: "text-white",
+        validity: "text-white/70",
+        cta: "text-white group-hover:text-electric-light",
     },
 } as const;
 
-// Media kartu promo: gambar dengan fallback rapi ketika file gagal dimuat
-// (mis. server belum dapat menjangkau file upload) — peramban tidak
-// menampilkan ikon gambar rusak karena elemen img digantikan placeholder.
-function PromoMedia({
-    src,
-    alt,
-    category,
-    tone,
-}: {
-    src: string | undefined;
-    alt: string;
-    category: string;
-    tone: (typeof CARD_TONES)[keyof typeof CARD_TONES];
-}) {
+type PromoTone = (typeof TONES)[keyof typeof TONES];
+
+// Panel media berkunci 4:3 agar baris gambar semua kartu sejajar dan tinggi
+// kartu tetap pendek. Poster tetap object-contain supaya teks dan harga di
+// dalam artwork Admin tidak terpotong; padding tipis hanya memberi bingkai.
+function PromoMedia({ src, alt, tone }: { src: string | undefined; alt: string; tone: PromoTone }) {
     const [failed, setFailed] = useState(false);
 
     if (!src || failed) {
         return (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center">
-                <span className={`flex h-11 w-11 items-center justify-center rounded-full border ${tone.mediaIcon}`}>
-                    <Tag className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className={`line-clamp-2 text-[11px] font-semibold uppercase tracking-[0.14em] ${tone.mediaLabel}`}>
-                    {category}
+            <div className={`flex aspect-[4/3] w-full items-center justify-center border-b border-border-soft/60 px-3 ${tone.media}`}>
+                <span className={`text-center text-[11px] font-medium ${tone.mediaNote}`}>
+                    Gambar promo belum tersedia
                 </span>
             </div>
         );
     }
 
     return (
-        <>
+        <div className={`relative aspect-[4/3] w-full overflow-hidden border-b border-border-soft/60 ${tone.media}`}>
             <img
                 src={src}
                 alt={alt}
                 loading="lazy"
                 onError={() => setFailed(true)}
-                className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                className="h-full w-full object-contain p-3 transition-transform duration-300 group-hover:scale-[1.02]"
             />
-            {/* Scrim tipis di kaki gambar: menjaga badge dan tepi kartu tetap terbaca */}
-            <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-navy/80 to-transparent"
-            />
-        </>
+        </div>
+    );
+}
+
+function PromoContent({ promo, tone }: { promo: PromoItem; tone: PromoTone }) {
+    const category = getPromoCategory(promo);
+    const pricing = getPromoPricingInfo(promo);
+    const validity = getPromoValidityStatus(promo);
+    const now = usePromoNow();
+    const countdown = getPromoCountdown(promo, now);
+
+    return (
+        <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <span className={`text-[10px] font-bold uppercase tracking-[0.08em] ${tone.category}`}>
+                    {category}
+                </span>
+                {validity.urgencyBadge && (
+                    <span
+                        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] ${validity.urgencyBadge.className}`}
+                    >
+                        <Clock className={`h-2.5 w-2.5 shrink-0 ${validity.urgencyBadge.iconClassName}`} aria-hidden="true" />
+                        {validity.urgencyBadge.label}
+                    </span>
+                )}
+            </div>
+
+            <h3
+                className={`mt-2 line-clamp-2 text-sm font-bold leading-snug tracking-[-0.02em] sm:text-[15px] ${tone.title} transition-colors group-hover:text-primary`}
+            >
+                {promo.title}
+            </h3>
+
+            {promo.description && (
+                <p className={`mt-1.5 line-clamp-2 text-xs leading-snug ${tone.description}`}>
+                    {promo.description}
+                </p>
+            )}
+
+            {/* Harga dan CTA dikunci ke dasar kartu agar sejajar walau judul,
+                deskripsi, atau harga antar kartu berbeda panjangnya. */}
+            <div className="mt-auto pt-3">
+                {pricing.hasPricing && (
+                    <div>
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <span
+                                className={`text-base font-bold tracking-tight tabular-nums sm:text-[17px] ${tone.price}`}
+                            >
+                                {formatRupiah(pricing.finalPrice ?? pricing.originalPrice)}
+                            </span>
+                            {pricing.originalPrice !== null &&
+                                pricing.finalPrice !== null &&
+                                pricing.originalPrice > pricing.finalPrice && (
+                                    <span className={`text-[11px] font-medium ${tone.originalPrice}`}>
+                                        {formatRupiah(pricing.originalPrice)}
+                                    </span>
+                                )}
+                        </div>
+                        {pricing.savingsAmount !== null && pricing.savingsAmount > 0 ? (
+                            <div className="mt-1">
+                                <span className="inline-flex items-center rounded border border-crimson/15 bg-crimson-tint px-1.5 py-0.5 text-[10px] font-bold text-crimson-dark">
+                                    Hemat {formatRupiah(pricing.savingsAmount)}
+                                </span>
+                            </div>
+                        ) : pricing.discountPercentage !== null && pricing.discountPercentage > 0 ? (
+                            <div className="mt-1">
+                                <span className="inline-flex items-center rounded border border-crimson/15 bg-crimson-tint px-1.5 py-0.5 text-[10px] font-bold text-crimson-dark">
+                                    Diskon {pricing.discountPercentage}%
+                                </span>
+                            </div>
+                        ) : null}
+                    </div>
+                )}
+
+                <div
+                    className={`mt-3 flex flex-col gap-1.5 border-t pt-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${tone.divider}`}
+                >
+                    <div className={`flex min-w-0 items-center gap-1 text-[10px] ${tone.validity}`}>
+                        <Clock className="h-3 w-3 shrink-0 text-slate" aria-hidden="true" />
+                        <span className="truncate">{countdown ?? validity.dateLabel}</span>
+                    </div>
+                    <span className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold ${tone.cta}`}>
+                        Lihat Detail
+                        <ArrowRight
+                            className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                        />
+                    </span>
+                </div>
+            </div>
+        </div>
     );
 }
 
@@ -484,87 +529,177 @@ export function PromoCard({
     isFeatured = false,
     isPreview = false,
     className = "",
-    variant = "dark",
+    variant = "light",
 }: PromoCardProps) {
-    const tone = CARD_TONES[variant];
-    const category = getPromoCategory(promo);
-    const pricing = getPromoPricingInfo(promo);
-    const validity = getPromoValidityStatus(promo);
-    const badge = getPromoBadge(promo);
+    const tone = TONES[variant];
     const imageSrc = getPromoImageSrc(promo);
-    const now = usePromoNow();
-    const countdown = getPromoCountdown(promo, now);
-
     const clickable = !isPreview;
     // Seluruh permukaan kartu menjadi satu tautan ke halaman detail promo
     // (URL /promo/{slug}); modal detail terbuka otomatis di sana. Mode
     // preview di Admin Panel tidak bisa diklik.
-    const surfaceClass = `group relative flex h-full w-full flex-col overflow-hidden rounded-xl border transition-all duration-300 ${tone.surface} ${
-        clickable ? `cursor-pointer hover:-translate-y-1 ${tone.hover} focus-visible:-translate-y-1` : ""
-    } ${isFeatured ? "ring-1 ring-tech-blue/40" : ""} ${className}`;
+    const surfaceClass = `group relative mx-auto flex h-full w-full max-w-[420px] flex-col overflow-hidden rounded-xl border transition-colors duration-300 ${tone.surface} ${
+        clickable ? `cursor-pointer ${tone.hover}` : ""
+    } ${isFeatured ? "ring-1 ring-primary/20" : ""} ${className}`;
+    const focusClass =
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
 
     const body = (
         <>
-            <div className={`relative aspect-[16/10] w-full shrink-0 overflow-hidden ${tone.media}`}>
-                {/* key memaksa remount saat src berganti (ganti gambar di preview), agar status gagal direset */}
-                <PromoMedia key={imageSrc ?? "tanpa-gambar"} src={imageSrc} alt={promo.title} category={category} tone={tone} />
+            <PromoMedia key={imageSrc ?? "tanpa-gambar"} src={imageSrc} alt={promo.title} tone={tone} />
+            <PromoContent promo={promo} tone={tone} />
+        </>
+    );
 
-                {badge && (
-                    <span
-                        className={`absolute left-3 top-3 inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm ${
-                            badge.tone === "discount" ? "bg-crimson" : "bg-tech-blue"
-                        }`}
-                    >
-                        {badge.label}
-                    </span>
-                )}
+    if (clickable) {
+        return (
+            <Link
+                href={route("promo.show", promo.slug)}
+                data-promo-id={promo.id}
+                data-promo-card
+                aria-label={`Lihat detail promo ${promo.title}`}
+                className={`${surfaceClass} ${focusClass}`}
+            >
+                {body}
+            </Link>
+        );
+    }
+
+    return (
+        <article data-promo-id={promo.id} data-promo-card className={surfaceClass}>
+            {body}
+        </article>
+    );
+}
+
+/**
+ * Kartu Kampanye Horizontal Editorial (Single Promo Layout — Solusi F-07)
+ * Menampilkan poster kampanye utuh di satu sisi dan rincian penawaran di sisi lain
+ * dengan proporsi yang seimbang, tanpa whitespace berlebih.
+ */
+export function PromoHorizontalCard({
+    promo,
+    isPreview = false,
+    className = "",
+    variant = "light",
+}: PromoCardProps) {
+    const tone = TONES[variant];
+    const imageSrc = getPromoImageSrc(promo);
+    const category = getPromoCategory(promo);
+    const pricing = getPromoPricingInfo(promo);
+    const validity = getPromoValidityStatus(promo);
+    const now = usePromoNow();
+    const countdown = getPromoCountdown(promo, now);
+    const clickable = !isPreview;
+    const [failed, setFailed] = useState(false);
+
+    const surfaceClass = `group relative flex w-full flex-col overflow-hidden rounded-xl border transition-all duration-300 md:flex-row md:items-stretch ${tone.surface} ${
+        clickable ? `cursor-pointer ${tone.hover}` : ""
+    } ${className}`;
+    const focusClass =
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
+
+    const body = (
+        <>
+            {/* Sisi Visual: Menampilkan poster / artwork asli tanpa terpotong */}
+            <div
+                className={`relative flex w-full shrink-0 items-center justify-center overflow-hidden border-b p-6 sm:p-8 md:w-5/12 md:border-b-0 md:border-r lg:w-1/2 lg:p-10 ${tone.media} ${tone.divider}`}
+            >
+                <div className="flex aspect-[16/10] sm:aspect-[4/3] md:aspect-auto md:h-full w-full max-h-[320px] md:max-h-[360px] items-center justify-center">
+                    {imageSrc && !failed ? (
+                        <img
+                            src={imageSrc}
+                            alt={promo.title}
+                            loading="lazy"
+                            onError={() => setFailed(true)}
+                            className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+                        />
+                    ) : (
+                        <span className={`text-xs font-medium ${tone.mediaNote}`}>
+                            Gambar promo belum tersedia
+                        </span>
+                    )}
+                </div>
             </div>
 
-            <div className="flex flex-1 flex-col p-4 sm:p-5">
-                <span className={`line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${tone.category}`}>
-                    {category}
-                </span>
-                <h3 className={`mt-1.5 line-clamp-2 text-base font-bold leading-snug sm:text-[17px] ${tone.title}`}>
-                    {promo.title}
-                </h3>
-                {promo.description && (
-                    <p className={`mt-2 line-clamp-2 text-[13px] leading-relaxed ${tone.description}`}>{promo.description}</p>
-                )}
-
-                <div className={`mt-auto flex items-end justify-between gap-3 border-t pt-3.5 ${tone.divider}`}>
-                    <div className="min-w-0">
-                        {pricing.hasPricing && (
-                            <div className="flex flex-wrap items-baseline gap-1.5">
-                                <span className={`text-[15px] font-bold tracking-tight ${tone.price}`}>
-                                    {formatRupiah(pricing.finalPrice ?? pricing.originalPrice)}
-                                </span>
-                                {pricing.originalPrice !== null &&
-                                    pricing.finalPrice !== null &&
-                                    pricing.originalPrice > pricing.finalPrice && (
-                                        <span className={`text-[11px] font-medium line-through ${tone.originalPrice}`}>
-                                            {formatRupiah(pricing.originalPrice)}
-                                        </span>
-                                    )}
-                            </div>
+            {/* Sisi Informasi Kampanye Editorial */}
+            <div className="flex flex-1 flex-col justify-between p-6 sm:p-8 lg:p-10">
+                <div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <span className={`text-xs font-bold uppercase tracking-[0.1em] ${tone.category}`}>
+                            {category}
+                        </span>
+                        {validity.urgencyBadge && (
+                            <span
+                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] ${validity.urgencyBadge.className}`}
+                            >
+                                <Clock className={`h-3 w-3 shrink-0 ${validity.urgencyBadge.iconClassName}`} aria-hidden="true" />
+                                {validity.urgencyBadge.label}
+                            </span>
                         )}
-                        <div
-                            className={`flex items-center gap-1.5 text-[11px] font-medium sm:text-xs ${tone.validity} ${
-                                pricing.hasPricing ? "mt-1" : ""
-                            }`}
-                        >
-                            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{countdown ?? validity.dateLabel}</span>
-                        </div>
                     </div>
 
-                    <span
-                        aria-hidden="true"
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tech-blue text-white transition-all duration-300 ${
-                            clickable ? "group-hover:bg-tech-blue-hover group-hover:translate-x-0.5" : ""
-                        }`}
+                    <h3
+                        className={`mt-3 text-xl font-extrabold leading-tight tracking-tight sm:text-2xl lg:text-3xl ${tone.title} transition-colors group-hover:text-primary`}
                     >
-                        <ArrowUpRight className="h-4 w-4" />
-                    </span>
+                        {promo.title}
+                    </h3>
+
+                    {promo.description && (
+                        <p className={`mt-3.5 max-w-xl text-sm leading-relaxed sm:text-base ${tone.description}`}>
+                            {promo.description}
+                        </p>
+                    )}
+                </div>
+
+                <div className={`mt-8 border-t pt-6 ${tone.divider}`}>
+                    <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            {pricing.hasPricing && (
+                                <div>
+                                    {pricing.originalPrice !== null &&
+                                        pricing.finalPrice !== null &&
+                                        pricing.originalPrice > pricing.finalPrice && (
+                                            <p className={`text-xs font-medium ${tone.originalPrice}`}>
+                                                {formatRupiah(pricing.originalPrice)}
+                                            </p>
+                                        )}
+                                    <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
+                                        <span
+                                            className={`text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl ${tone.price}`}
+                                        >
+                                            {formatRupiah(pricing.finalPrice ?? pricing.originalPrice)}
+                                        </span>
+                                        {pricing.savingsAmount !== null && pricing.savingsAmount > 0 ? (
+                                            <span className="inline-flex items-center rounded-md border border-crimson/15 bg-crimson-tint px-2.5 py-1 text-xs font-bold text-crimson-dark">
+                                                Hemat {formatRupiah(pricing.savingsAmount)}
+                                            </span>
+                                        ) : pricing.discountPercentage !== null && pricing.discountPercentage > 0 ? (
+                                            <span className="inline-flex items-center rounded-md border border-crimson/15 bg-crimson-tint px-2.5 py-1 text-xs font-bold text-crimson-dark">
+                                                Diskon {pricing.discountPercentage}%
+                                            </span>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className={`mt-3 flex items-center gap-1.5 text-xs ${tone.validity}`}>
+                                <Clock className="h-3.5 w-3.5 shrink-0 text-slate" aria-hidden="true" />
+                                <span>{countdown ?? validity.dateLabel}</span>
+                            </div>
+                        </div>
+
+                        <div className="shrink-0">
+                            <span
+                                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-subtle transition-all duration-200 group-hover:bg-primary-hover sm:w-auto"
+                            >
+                                Lihat Penawaran
+                                <ArrowRight
+                                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                                    aria-hidden="true"
+                                />
+                            </span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </>
@@ -575,8 +710,9 @@ export function PromoCard({
             <Link
                 href={route("promo.show", promo.slug)}
                 data-promo-id={promo.id}
+                data-promo-card
                 aria-label={`Lihat detail promo ${promo.title}`}
-                className={surfaceClass + " focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tech-blue"}
+                className={`${surfaceClass} ${focusClass}`}
             >
                 {body}
             </Link>
@@ -584,8 +720,68 @@ export function PromoCard({
     }
 
     return (
-        <article data-promo-id={promo.id} className={surfaceClass}>
+        <article data-promo-id={promo.id} data-promo-card className={surfaceClass}>
             {body}
         </article>
+    );
+}
+
+/**
+ * Katalog promo: menampilkan kartu promo dalam grid responsif dengan desain
+ * kartu katalog editorial (artwork di atas, judul, deskripsi, harga, dan CTA di bawah).
+ */
+export function PromoCollection({
+    promos,
+    className = "",
+    layout = "grid",
+}: {
+    promos: PromoItem[];
+    className?: string;
+    layout?: "auto" | "horizontal" | "grid";
+}) {
+    if (promos.length === 0) return null;
+
+    // Layout horizontal khusus hanya jika secara eksplisit diminta (mis. banner fitur khusus)
+    if (promos.length === 1 && (layout === "horizontal" || layout === "auto")) {
+        return (
+            <div className={`w-full ${className}`}>
+                <PromoHorizontalCard promo={promos[0]} variant="light" />
+            </div>
+        );
+    }
+
+    // 1 Promo dalam grid katalog: gunakan kartu katalog standar dalam slot kolom yang proporsional
+    if (promos.length === 1) {
+        return (
+            <div
+                className={`grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 lg:gap-5 ${className}`}
+            >
+                <PromoCard promo={promos[0]} variant="light" />
+            </div>
+        );
+    }
+
+    // 2 Promo: Grid 2 kolom seimbang
+    if (promos.length === 2) {
+        return (
+            <div
+                className={`grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 lg:gap-5 ${className}`}
+            >
+                {promos.map((promo) => (
+                    <PromoCard key={promo.id} promo={promo} variant="light" />
+                ))}
+            </div>
+        );
+    }
+
+    // 3 atau lebih promo: Grid responsif standar
+    return (
+        <div
+            className={`grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 lg:gap-5 ${className}`}
+        >
+            {promos.map((promo) => (
+                <PromoCard key={promo.id} promo={promo} variant="light" />
+            ))}
+        </div>
     );
 }

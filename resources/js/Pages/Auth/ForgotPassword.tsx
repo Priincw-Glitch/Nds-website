@@ -24,8 +24,8 @@ export default function ForgotPassword({ status }: { status?: string }) {
                 <div className="w-full max-w-[480px]">
                     <div className="rounded-2xl border border-white/15 bg-white p-6 shadow-subtle sm:p-8">
                         {status && !errors.email && (
-                            <div className="mb-5 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
-                                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                            <div className="mb-5 flex items-center gap-2 rounded-lg border border-success-border bg-success-bg px-4 py-3 text-xs font-medium text-success-fg">
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-success-fg" />
                                 <span>{status}</span>
                             </div>
                         )}
@@ -52,7 +52,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                                         type="email"
                                         value={data.email}
                                         onChange={(e) => setData('email', e.target.value)}
-                                        className="w-full rounded-lg border border-border-soft bg-white px-4 py-2.5 pl-10 pr-4 text-sm text-navy placeholder:text-body-text/60 focus:border-tech-blue focus:outline-none focus:ring-1 focus:ring-tech-blue"
+                                        className="w-full rounded-lg border border-border-soft bg-white px-4 py-2.5 pl-10 pr-4 text-sm text-navy placeholder:text-slate focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                         placeholder="nama@email.com"
                                         autoComplete="email"
                                         required
@@ -64,7 +64,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="w-full rounded-lg bg-tech-blue px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-tech-blue/90 focus:outline-none focus:ring-2 focus:ring-tech-blue focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="w-full rounded-lg bg-tech-blue px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-tech-blue/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {processing ? 'Mengirim...' : 'Kirim Tautan Reset'}
                             </button>
