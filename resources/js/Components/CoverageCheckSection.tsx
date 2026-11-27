@@ -26,6 +26,7 @@ import {
 } from "@/Components/ui/select";
 import { Button } from "@/Components/ui/button";
 import { waNumber } from "@/utils/waLink";
+import { appBase } from "@/utils/assets";
 import type { CompanySettings } from "@/types";
 
 interface CoverageCheckSectionProps {
@@ -178,7 +179,10 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
             suggestAbortRef.current = controller;
 
             axios
-                .get("/coverage/suggestions", { params: { q: query }, signal: controller.signal })
+                .get(`${appBase()}/coverage/suggestions`, {
+                    params: { q: query },
+                    signal: controller.signal,
+                })
                 .then((response) => {
                     if (controller.signal.aborted) return;
                     setSuggestions(response.data.suggestions ?? []);
@@ -320,7 +324,7 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
         setLoading(true);
 
         try {
-            const response = await axios.post("/coverage/check", {
+            const response = await axios.post(`${appBase()}/coverage/check`, {
                 location: trimmed,
                 location_code: locationCode || undefined,
                 service,
