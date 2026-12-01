@@ -15,11 +15,12 @@ interface ServicesProjectsGalleryProps {
 }
 
 /**
- * Kecepatan konstan dalam piksel per detik, cukup lambat untuk dibaca dan
- * diikuti mata. Baris proyek sedikit lebih lambat sebagai kontras arah.
+ * Kecepatan konstan dalam piksel per detik.
+ * Baris atas (Layanan): 36 px/s (stabil, mudah dibaca saat bergeser).
+ * Baris bawah (Proyek): 28 px/s (sedikit lebih lambat, kontras arah).
  */
-const SERVICES_ROW_SPEED = 24;
-const PROJECTS_ROW_SPEED = 18;
+const SERVICES_ROW_SPEED = 36;
+const PROJECTS_ROW_SPEED = 28;
 
 function useReducedMotion() {
     const [reduced, setReduced] = useState(
@@ -83,7 +84,7 @@ function ServiceGalleryCard({
                 aria-hidden="true"
                 decoding="async"
                 onError={() => setUseFallback(true)}
-                className="h-full w-full object-cover object-center"
+                className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
             />
 
             {/* Scrim navy hanya di bagian bawah agar judul terbaca tanpa menutup foto */}
@@ -93,7 +94,7 @@ function ServiceGalleryCard({
             />
 
             {/* Keterangan nama layanan & ringkasan */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 p-4 sm:p-5 lg:p-6">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 p-3.5 sm:p-5 lg:p-6">
                 <h3 className="text-base font-semibold tracking-tight text-white transition-colors duration-200 group-hover:text-electric-light sm:text-lg lg:text-xl">
                     {service.name}
                 </h3>
@@ -118,10 +119,19 @@ function ProjectFallbackPanel({ project }: { project: ProjectItem }) {
     const showClient = client !== "" && client !== "-";
 
     return (
-        <div className="absolute inset-0 flex flex-col justify-end bg-navy p-4 lg:p-5">
-            <div className="min-w-0">
+        <div className="absolute inset-0 flex flex-col justify-between bg-navy p-3.5 sm:p-4 lg:p-5">
+            {/* Garis dalam menandai bidang kartu tanpa foto, bukan hiasan. */}
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-2 border border-white/10 sm:inset-3"
+            />
+            <p aria-hidden="true" className="relative text-[10px] font-semibold text-white/70">
+                NDS
+            </p>
+
+            <div className="relative min-w-0">
                 {category !== "" && (
-                    <p className="mb-1 line-clamp-1 text-[11px] font-medium text-white/70 sm:text-xs">
+                    <p className="mb-1 line-clamp-1 text-[10px] font-medium text-electric-light sm:text-[11px]">
                         {category}
                     </p>
                 )}
@@ -159,10 +169,10 @@ function ProjectGalleryCard({
 
     return (
         <figure
-            className={`group relative block overflow-hidden rounded-xl border border-border-soft bg-navy ${
+            className={`group relative block overflow-hidden rounded-lg border border-border-soft bg-navy ${
                 isStatic
                     ? "w-full aspect-[16/10]"
-                    : "shrink-0 w-[184px] aspect-[16/10] min-[430px]:w-[216px] sm:w-[264px] md:w-[304px] lg:w-[352px] xl:w-[432px]"
+                    : "shrink-0 w-[184px] h-[115px] min-[430px]:w-[216px] min-[430px]:h-[135px] sm:w-[264px] sm:h-[165px] md:w-[304px] md:h-[190px] lg:w-[352px] lg:h-[220px] xl:w-[432px] xl:h-[270px]"
             }`}
         >
             {showImage ? (
@@ -172,7 +182,7 @@ function ProjectGalleryCard({
                         alt={`Proyek ${project.title}`}
                         decoding="async"
                         onError={() => setImageFailed(true)}
-                        className="h-full w-full object-cover object-center"
+                        className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                     />
 
                     {/* Scrim navy agar caption tetap terbaca di atas foto. */}
@@ -183,7 +193,7 @@ function ProjectGalleryCard({
 
                     <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 sm:p-3.5">
                         {project.category && (
-                            <p className="line-clamp-1 text-[11px] font-medium text-white/70 sm:text-xs">
+                            <p className="line-clamp-1 text-[10px] font-medium text-electric-light sm:text-[11px]">
                                 {project.category}
                             </p>
                         )}
@@ -362,7 +372,7 @@ export function ServicesProjectsGallery({
                 <div className="gsap-reveal mx-auto max-w-2xl">
                     <h2 className="heading-2 text-balance text-navy">Layanan & Rekam Jejak Proyek</h2>
                     <p className="mt-3 text-base text-body-text sm:text-lg">
-                        Layanan inti NDS dan proyek yang telah dikerjakan.
+                        Solusi teknologi dan karya kami.
                     </p>
                 </div>
             </div>

@@ -5,7 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Seo } from "@/Components/Seo";
 import { ServiceIcon } from "@/Components/ServiceIcon";
-import { storageUrl, logoUrl } from "@/utils/assets";
+import { storageUrl, assetUrl } from "@/utils/assets";
 import { Button } from "@/Components/ui/button";
 import { PageHero } from "@/Components/PageHero";
 import { withFrontendLayout } from "@/utils/layout";
@@ -175,11 +175,16 @@ function About({ settings, page, services = [] }: AboutProps) {
     const activeService = services.find((service) => service.id === activeServiceId) ?? services[0];
     const previewImage = services.find((service) => service.id === activeService?.id && service.image);
 
-    // Gambar section "Siapa kami" hanya berasal dari gambar halaman yang
-    // diunggah admin. Tanpa gambar, tampil empty state; gambar layanan sengaja
-    // tidak dipakai agar section Layanan Kami tidak tertukar dengan section ini.
-    const aboutImage = page?.image ? storageUrl(page.image) : null;
-    const aboutImageAlt = page?.image ? page.title : "";
+    const networkFallback = services.find((service) => service.slug === "management-network")?.image;
+    const aboutImage = page?.image
+        ? storageUrl(page.image)
+        : networkFallback
+          ? storageUrl(networkFallback)
+          : assetUrl("images/hero-bg.jpg");
+
+    const aboutImageAlt = page?.image
+        ? page.title
+        : "Port jaringan pada perangkat server, bagian dari layanan infrastruktur NDS";
 
     return (
         <>
@@ -228,31 +233,14 @@ function About({ settings, page, services = [] }: AboutProps) {
                             <figure
                                 data-mask
                                 data-parallax
-                                className="relative aspect-[4/3] overflow-hidden border border-border-soft bg-light-gray lg:col-span-5 lg:col-start-8 lg:aspect-[4/5]"
+                                className="relative aspect-[4/3] overflow-hidden bg-light-gray lg:col-span-5 lg:col-start-8 lg:aspect-[4/5]"
                             >
-                                {aboutImage ? (
-                                    <img
-                                        src={aboutImage}
-                                        alt={aboutImageAlt}
-                                        loading="lazy"
-                                        className="absolute left-0 top-[-6%] h-[112%] w-full object-cover"
-                                    />
-                                ) : (
-                                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 text-center">
-                                        <img
-                                            src={logoUrl(settings?.logo_path)}
-                                            alt=""
-                                            aria-hidden="true"
-                                            className="h-10 w-auto max-w-[60%] object-contain"
-                                        />
-                                        <p className="text-sm font-semibold text-navy">
-                                            {settings?.company_name || "Nusantara Digital Solution"}
-                                        </p>
-                                        <p className="text-xs text-body-text">
-                                            Foto perusahaan belum tersedia.
-                                        </p>
-                                    </div>
-                                )}
+                                <img
+                                    src={aboutImage}
+                                    alt={aboutImageAlt}
+                                    loading="lazy"
+                                    className="absolute left-0 top-[-6%] h-[112%] w-full object-cover"
+                                />
                             </figure>
                         </div>
                     </div>

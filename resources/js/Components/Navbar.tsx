@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, usePage } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { Menu, X, ChevronDown, UserRound, Phone } from "lucide-react";
@@ -79,14 +79,13 @@ const DARK_HERO_PAGES = new Set([
     "Privacy",
 ]);
 
-// Garis indikator digambar satu kali di level menu (bukan per tautan) supaya
-// hanya ada satu indikator dan perpindahannya bisa dianimasikan.
+// Satu garis bawah menandai halaman aktif; warnanya mengikuti permukaan navbar.
 function navLinkClass(active: boolean, onDark: boolean) {
     const focus = onDark
         ? "focus-visible:ring-focus-ring-on-dark focus-visible:ring-offset-navy"
         : "focus-visible:ring-primary focus-visible:ring-offset-white";
     const state = active
-        ? `font-semibold ${onDark ? "text-white" : "text-primary"}`
+        ? `font-semibold after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] ${onDark ? "text-white after:bg-white" : "text-primary after:bg-primary"}`
         : `font-medium ${onDark ? "text-white/85 hover:text-white" : "text-navy/80 hover:text-primary"}`;
     return `relative flex items-center rounded-md px-3 text-sm transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${focus} ${state}`;
 }
@@ -116,11 +115,6 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
     );
     // Pratinjau memakai status gulir pilihan admin, bukan posisi gulir halaman admin.
     const scrolled = preview ? preview.scrolled : scrollState;
-
-    // Posisi garis indikator diukur dari tautan aktif. Disimpan di state agar
-    // CSS bisa menganimasikan perpindahannya antar menu.
-    const navRef = useRef<HTMLElement>(null);
-    const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
 
     const servicesRef = useRef<HTMLDivElement>(null);
     const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -283,40 +277,6 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
         LOGO_HEIGHT_MOBILE_DEFAULT
     );
 
-    // Ukur tautan aktif relatif terhadap menu, lalu gambar satu garis di bawahnya.
-    useLayoutEffect(() => {
-        const nav = navRef.current;
-        if (!nav) return;
-
-        const measure = () => {
-            const active = nav.querySelector<HTMLElement>('[data-nav-active="true"]');
-            if (!active) {
-                setIndicator(null);
-                return;
-            }
-            const navRect = nav.getBoundingClientRect();
-            const rect = active.getBoundingClientRect();
-            setIndicator({
-                left: rect.left - navRect.left + 12,
-                width: Math.max(0, rect.width - 24),
-            });
-        };
-
-        measure();
-        const observer = new ResizeObserver(measure);
-        observer.observe(nav);
-        window.addEventListener("resize", measure);
-        // Huruf web bisa selesai dimuat setelah render pertama dan mengubah lebar teks.
-        document.fonts?.ready.then(measure).catch(() => undefined);
-
-        return () => {
-            observer.disconnect();
-            window.removeEventListener("resize", measure);
-        };
-    }, [url, overDarkHero, preview?.mode]);
-
-    // Baris menu dipakai bersama dua header agar tidak ada markup ganda yang
-    // berbeda diam-diam saat ukuran logo diubah.
     const desktopVisibility = preview
         ? preview.mode === "desktop"
             ? "block"
@@ -328,9 +288,6 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
             : "hidden"
         : "lg:hidden";
     const headerPosition = preview ? "relative" : "fixed inset-x-0 top-0 z-50";
-    // Garis bawah menu aktif di drawer mobile, mengikuti lebar teksnya.
-    const mobileActiveLine =
-        "relative after:absolute after:inset-x-0 after:-bottom-0.5 after:h-[2px] after:rounded-full after:bg-tech-blue";
 
     return (
         <>
@@ -342,14 +299,14 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                 {/* Tiga kolom: logo rata kiri, menu tepat di tengah, aksi rata
                     kanan. Grid menjaga posisi menu stabil walau lebar logo atau
                     label aksi berubah. */}
-                <div className="container-nds grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-5">
+                <div className="container-nds grid h-15 grid-cols-[1fr_auto_1fr] items-center gap-5">
                     <Link
                         href={route("home")}
                         className={`flex items-center justify-self-start rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${navFocusRing}`}
                         aria-label={logoAlt}
                     >
-                        {/* PNG logo sudah transparan. Jangan beri latar atau padding
-                            pada tautan ini, karena kotak latar akan ikut terlihat. */}
+                        {/* Logo tetap memakai warna aslinya, baik di atas hero
+                            gelap maupun setelah navbar menjadi putih solid. */}
                         <img
                             src={logoSrc}
                             alt={logoAlt}
@@ -359,28 +316,13 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                     </Link>
 
                     <nav
-                        ref={navRef}
-                        className="relative flex h-full items-stretch gap-1 justify-self-center"
+                        className="flex h-full items-stretch gap-1 justify-self-center"
                         aria-label="Navigasi utama"
                     >
-                        <span
-                            aria-hidden="true"
-                            data-nav-indicator=""
-                            className={`pointer-events-none absolute bottom-0 h-[2px] rounded-full transition-[transform,width,background-color] duration-300 ease-out motion-reduce:transition-none ${
-                                overDarkHero ? "bg-electric-light" : "bg-tech-blue"
-                            }`}
-                            style={{
-                                width: indicator?.width ?? 0,
-                                transform: `translateX(${indicator?.left ?? 0}px)`,
-                                opacity: indicator ? 1 : 0,
-                            }}
-                        />
-
                         <Link
                             href={route("home")}
                             className={navLinkClass(isHome, overDarkHero)}
                             aria-current={isHome ? "page" : undefined}
-                            data-nav-active={isHome}
                         >
                             Beranda
                         </Link>
@@ -416,7 +358,6 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                                 aria-haspopup="true"
                                 className={`${navLinkClass(isServicesActive, overDarkHero)} gap-1`}
                                 aria-current={isServicesActive ? "page" : undefined}
-                                data-nav-active={isServicesActive}
                             >
                                 <span>Layanan</span>
                                 <ChevronDown
@@ -474,7 +415,6 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                             href={route("about")}
                             className={navLinkClass(isAboutActive, overDarkHero)}
                             aria-current={isAboutActive ? "page" : undefined}
-                            data-nav-active={isAboutActive}
                         >
                             Tentang Kami
                         </Link>
@@ -483,7 +423,6 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                             href={route("promo")}
                             className={navLinkClass(isActive("/promo"), overDarkHero)}
                             aria-current={isActive("/promo") ? "page" : undefined}
-                            data-nav-active={isActive("/promo")}
                         >
                             Promo
                         </Link>
@@ -492,7 +431,6 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                             href={route("blog")}
                             className={navLinkClass(isActive("/blog"), overDarkHero)}
                             aria-current={isActive("/blog") ? "page" : undefined}
-                            data-nav-active={isActive("/blog")}
                         >
                             Blog
                         </Link>
@@ -524,10 +462,10 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
             <header
                 className={`${headerPosition} ${mobileVisibility} border-b transition-colors duration-300 motion-reduce:transition-none ${headerSurface}`}
             >
-                <div className="flex h-15 items-center justify-between gap-4 px-5">
+                <div className="flex h-14 items-center justify-between gap-4 px-5">
                     <Link
                         href={route("home")}
-                        className={`flex min-w-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${navFocusRing}`}
+                        className={`flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${navFocusRing}`}
                         aria-label={logoAlt}
                     >
                         <img
@@ -580,7 +518,7 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                             transition={{ duration: reduceMotion ? 0 : 0.2, ease: "easeOut" }}
                             className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col bg-white text-navy lg:hidden"
                         >
-                            <div className="flex h-15 shrink-0 items-center justify-between gap-4 border-b border-border-soft px-5">
+                            <div className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border-soft px-5">
                                 <img
                                     src={logoSrc}
                                     alt={logoAlt}
@@ -607,7 +545,7 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                                             isHome ? "font-semibold text-primary" : "text-body-text"
                                         }`}
                                     >
-                                        <span className={isHome ? mobileActiveLine : undefined}>Beranda</span>
+                                        Beranda
                                     </Link>
 
                                     <div className="border-b border-border-soft">
@@ -617,13 +555,11 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                                             aria-expanded={mobileServicesOpen}
                                             className={`flex min-h-12 w-full items-center justify-between text-[15px] ${
                                                 isServicesActive
-                                                    ? "font-semibold text-primary"
+                                                    ? "font-semibold text-body-dark"
                                                     : "text-body-text"
                                             }`}
                                         >
-                                            <span className={isServicesActive ? mobileActiveLine : undefined}>
-                                                Layanan
-                                            </span>
+                                            <span>Layanan</span>
                                             <ChevronDown
                                                 aria-hidden="true"
                                                 className={`h-4 w-4 transition-transform duration-200 ${
@@ -669,9 +605,7 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                                             isAboutActive ? "font-semibold text-primary" : "text-body-text"
                                         }`}
                                     >
-                                        <span className={isAboutActive ? mobileActiveLine : undefined}>
-                                            Tentang Kami
-                                        </span>
+                                        Tentang Kami
                                     </Link>
 
                                     <Link
@@ -682,9 +616,7 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                                             isActive("/promo") ? "font-semibold text-primary" : "text-body-text"
                                         }`}
                                     >
-                                        <span className={isActive("/promo") ? mobileActiveLine : undefined}>
-                                            Promo
-                                        </span>
+                                        Promo
                                     </Link>
 
                                     <Link
@@ -695,9 +627,7 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                                             isActive("/blog") ? "font-semibold text-primary" : "text-body-text"
                                         }`}
                                     >
-                                        <span className={isActive("/blog") ? mobileActiveLine : undefined}>
-                                            Blog
-                                        </span>
+                                        Blog
                                     </Link>
                                 </nav>
                             </div>

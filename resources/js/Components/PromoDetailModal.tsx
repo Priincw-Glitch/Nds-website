@@ -187,7 +187,9 @@ export function PromoDetailModal({ promo, onClose, related = [] }: PromoDetailMo
 
                     {relatedPromos.length > 0 && (
                         <div className="mt-7 border-t border-border-soft pt-5">
-                            <p className="mb-3 text-sm font-medium text-slate">Promo lainnya</p>
+                            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-body-text">
+                                Promo lainnya
+                            </p>
                             <ul className="space-y-2">
                                 {relatedPromos.map((item) => (
                                     <li key={item.id}>

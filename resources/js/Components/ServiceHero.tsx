@@ -9,6 +9,7 @@ import {
     pageHeroSectionClass,
     pageHeroTitleClass,
 } from "@/Components/PageHero";
+import { Spotlight } from "@/Components/ui/Spotlight";
 import type { ServiceItem } from "@/types";
 
 /*
@@ -46,7 +47,7 @@ export function ServiceHero({
     const split = layout === "split" && !imageFailed && !!backgroundImage;
 
     const actions = (
-        <div data-hero="actions" className="mt-6 flex flex-wrap gap-3">
+        <div data-hero="actions" className="mt-6 flex flex-wrap gap-3.5">
             <Button asChild variant="primaryOnDark" size="lg" className="font-semibold">
                 {ctaHref && ctaHref.startsWith("/") ? (
                     <Link href={ctaHref}>
@@ -82,6 +83,8 @@ export function ServiceHero({
                     <div aria-hidden="true" className="absolute inset-0 bg-navy/80" />
                 </>
             )}
+            <Spotlight className="-top-24 left-1/3" />
+
             <div className="container-nds relative z-10 w-full">
                 <nav
                     aria-label="Navigasi Breadcrumb"

@@ -7,18 +7,18 @@ export default function RegisterSuccess() {
         <>
             <Head title="Registrasi Berhasil" />
             
-            <div className="flex min-h-screen items-center justify-center bg-navy px-4 py-12">
+            <div className="min-h-screen bg-gradient-to-br from-navy via-navy to-tech-blue flex items-center justify-center px-4 py-12">
                 <div className="w-full max-w-lg">
                     {/* Card */}
-                    <div className="rounded-xl bg-white p-8 text-center shadow-modal">
+                    <div className="bg-white rounded-2xl shadow-2xl p-8 text-center">
                         {/* Success Icon */}
                         <div className="inline-flex items-center justify-center w-20 h-20 bg-success-bg rounded-full mb-6">
                             <CheckCircle className="w-12 h-12 text-success-fg" />
                         </div>
 
                         {/* Title */}
-                        <h1 className="mb-4 text-3xl font-semibold text-navy">
-                            Registrasi Berhasil
+                        <h1 className="text-3xl font-bold text-navy mb-4">
+                            Registrasi Berhasil!
                         </h1>
 
                         {/* Message */}
@@ -32,14 +32,14 @@ export default function RegisterSuccess() {
                         </div>
 
                         {/* Info Box */}
-                        <div className="mb-8 rounded-lg border border-border-soft bg-light-gray p-6 text-left">
-                            <h3 className="mb-3 flex items-center gap-2 font-semibold text-navy">
-                                <span className="h-1.5 w-1.5 rounded-full bg-navy"></span>
-                                Langkah selanjutnya
+                        <div className="bg-electric-light/40 border border-tech-blue/30 rounded-xl p-6 mb-8 text-left">
+                            <h3 className="font-bold text-navy mb-3 flex items-center gap-2">
+                                <span className="w-1.5 h-1.5 bg-tech-blue rounded-full"></span>
+                                Langkah Selanjutnya:
                             </h3>
                             <ol className="space-y-3 text-sm text-body-text">
                                 <li className="flex gap-3">
-                                    <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-navy text-xs font-semibold text-white">
+                                    <span className="flex-shrink-0 w-6 h-6 bg-tech-blue text-white rounded-full flex items-center justify-center text-xs font-bold">
                                         1
                                     </span>
                                     <span>
@@ -47,7 +47,7 @@ export default function RegisterSuccess() {
                                     </span>
                                 </li>
                                 <li className="flex gap-3">
-                                    <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-navy text-xs font-semibold text-white">
+                                    <span className="flex-shrink-0 w-6 h-6 bg-tech-blue text-white rounded-full flex items-center justify-center text-xs font-bold">
                                         2
                                     </span>
                                     <span>
@@ -55,7 +55,7 @@ export default function RegisterSuccess() {
                                     </span>
                                 </li>
                                 <li className="flex gap-3">
-                                    <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-navy text-xs font-semibold text-white">
+                                    <span className="flex-shrink-0 w-6 h-6 bg-tech-blue text-white rounded-full flex items-center justify-center text-xs font-bold">
                                         3
                                     </span>
                                     <span>
@@ -72,7 +72,7 @@ export default function RegisterSuccess() {
                                     Kembali ke Beranda
                                 </Link>
                             </Button>
-                            <Button asChild variant="primary" size="lg" className="flex-1">
+                            <Button asChild variant="primary" size="lg" className="flex-1 font-bold">
                                 <Link href={route('login')}>
                                     Halaman Login
                                     <ArrowRight className="w-4 h-4" />
@@ -84,7 +84,7 @@ export default function RegisterSuccess() {
                         <div className="mt-8 pt-6 border-t border-border-soft">
                             <p className="text-sm text-body-text">
                                 Jika Anda memiliki pertanyaan, silakan hubungi kami di{' '}
-                                <Link href={route('contact')} className="font-semibold text-primary hover:text-primary-hover">
+                                <Link href={route('contact')} className="font-semibold text-tech-blue hover:text-tech-blue-hover">
                                     halaman kontak
                                 </Link>
                             </p>
@@ -92,7 +92,7 @@ export default function RegisterSuccess() {
                     </div>
 
                     {/* Footer */}
-                    <p className="mt-6 text-center text-xs text-white/70">
+                    <p className="text-center text-xs text-white/60 mt-6">
                         © 2026 Nusantara Digital Solution. All rights reserved.
                     </p>
                 </div>

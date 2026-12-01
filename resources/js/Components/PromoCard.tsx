@@ -428,7 +428,7 @@ function PromoMedia({ src, alt, tone }: { src: string | undefined; alt: string; 
                 alt={alt}
                 loading="lazy"
                 onError={() => setFailed(true)}
-                className="h-full w-full object-contain p-3"
+                className="h-full w-full object-contain p-3 transition-transform duration-300 group-hover:scale-[1.02]"
             />
         </div>
     );
@@ -444,7 +444,9 @@ function PromoContent({ promo, tone }: { promo: PromoItem; tone: PromoTone }) {
     return (
         <div className="flex flex-1 flex-col p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <span className={`text-[11px] font-medium ${tone.category}`}>{category}</span>
+                <span className={`text-[10px] font-bold uppercase tracking-[0.08em] ${tone.category}`}>
+                    {category}
+                </span>
                 {validity.urgencyBadge && (
                     <span
                         className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] ${validity.urgencyBadge.className}`}
@@ -456,7 +458,7 @@ function PromoContent({ promo, tone }: { promo: PromoItem; tone: PromoTone }) {
             </div>
 
             <h3
-                className={`mt-2 line-clamp-2 text-sm font-semibold leading-snug sm:text-[15px] ${tone.title} transition-colors group-hover:text-primary`}
+                className={`mt-2 line-clamp-2 text-sm font-bold leading-snug tracking-[-0.02em] sm:text-[15px] ${tone.title} transition-colors group-hover:text-primary`}
             >
                 {promo.title}
             </h3>
@@ -474,7 +476,7 @@ function PromoContent({ promo, tone }: { promo: PromoItem; tone: PromoTone }) {
                     <div>
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                             <span
-                                className={`text-base font-semibold tracking-tight tabular-nums sm:text-[17px] ${tone.price}`}
+                                className={`text-base font-bold tracking-tight tabular-nums sm:text-[17px] ${tone.price}`}
                             >
                                 {formatRupiah(pricing.finalPrice ?? pricing.originalPrice)}
                             </span>
@@ -488,13 +490,13 @@ function PromoContent({ promo, tone }: { promo: PromoItem; tone: PromoTone }) {
                         </div>
                         {pricing.savingsAmount !== null && pricing.savingsAmount > 0 ? (
                             <div className="mt-1">
-                                <span className="inline-flex items-center rounded border border-crimson/15 bg-crimson-tint px-1.5 py-0.5 text-[10px] font-semibold text-crimson-dark">
+                                <span className="inline-flex items-center rounded border border-crimson/15 bg-crimson-tint px-1.5 py-0.5 text-[10px] font-bold text-crimson-dark">
                                     Hemat {formatRupiah(pricing.savingsAmount)}
                                 </span>
                             </div>
                         ) : pricing.discountPercentage !== null && pricing.discountPercentage > 0 ? (
                             <div className="mt-1">
-                                <span className="inline-flex items-center rounded border border-crimson/15 bg-crimson-tint px-1.5 py-0.5 text-[10px] font-semibold text-crimson-dark">
+                                <span className="inline-flex items-center rounded border border-crimson/15 bg-crimson-tint px-1.5 py-0.5 text-[10px] font-bold text-crimson-dark">
                                     Diskon {pricing.discountPercentage}%
                                 </span>
                             </div>
@@ -590,7 +592,7 @@ export function PromoHorizontalCard({
     const clickable = !isPreview;
     const [failed, setFailed] = useState(false);
 
-    const surfaceClass = `group relative flex w-full flex-col overflow-hidden rounded-xl border transition-[border-color,box-shadow] duration-300 md:flex-row md:items-stretch ${tone.surface} ${
+    const surfaceClass = `group relative flex w-full flex-col overflow-hidden rounded-xl border transition-all duration-300 md:flex-row md:items-stretch ${tone.surface} ${
         clickable ? `cursor-pointer ${tone.hover}` : ""
     } ${className}`;
     const focusClass =
@@ -609,7 +611,7 @@ export function PromoHorizontalCard({
                             alt={promo.title}
                             loading="lazy"
                             onError={() => setFailed(true)}
-                            className="max-h-full max-w-full object-contain"
+                            className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
                         />
                     ) : (
                         <span className={`text-xs font-medium ${tone.mediaNote}`}>
@@ -623,7 +625,9 @@ export function PromoHorizontalCard({
             <div className="flex flex-1 flex-col justify-between p-6 sm:p-8 lg:p-10">
                 <div>
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <span className={`text-xs font-medium ${tone.category}`}>{category}</span>
+                        <span className={`text-xs font-bold uppercase tracking-[0.1em] ${tone.category}`}>
+                            {category}
+                        </span>
                         {validity.urgencyBadge && (
                             <span
                                 className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] ${validity.urgencyBadge.className}`}
@@ -635,7 +639,7 @@ export function PromoHorizontalCard({
                     </div>
 
                     <h3
-                        className={`mt-3 text-xl font-semibold leading-tight tracking-tight sm:text-2xl lg:text-3xl ${tone.title} transition-colors group-hover:text-primary`}
+                        className={`mt-3 text-xl font-extrabold leading-tight tracking-tight sm:text-2xl lg:text-3xl ${tone.title} transition-colors group-hover:text-primary`}
                     >
                         {promo.title}
                     </h3>
@@ -661,16 +665,16 @@ export function PromoHorizontalCard({
                                         )}
                                     <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
                                         <span
-                                            className={`text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl ${tone.price}`}
+                                            className={`text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl ${tone.price}`}
                                         >
                                             {formatRupiah(pricing.finalPrice ?? pricing.originalPrice)}
                                         </span>
                                         {pricing.savingsAmount !== null && pricing.savingsAmount > 0 ? (
-                                            <span className="inline-flex items-center rounded-md border border-crimson/15 bg-crimson-tint px-2.5 py-1 text-xs font-semibold text-crimson-dark">
+                                            <span className="inline-flex items-center rounded-md border border-crimson/15 bg-crimson-tint px-2.5 py-1 text-xs font-bold text-crimson-dark">
                                                 Hemat {formatRupiah(pricing.savingsAmount)}
                                             </span>
                                         ) : pricing.discountPercentage !== null && pricing.discountPercentage > 0 ? (
-                                            <span className="inline-flex items-center rounded-md border border-crimson/15 bg-crimson-tint px-2.5 py-1 text-xs font-semibold text-crimson-dark">
+                                            <span className="inline-flex items-center rounded-md border border-crimson/15 bg-crimson-tint px-2.5 py-1 text-xs font-bold text-crimson-dark">
                                                 Diskon {pricing.discountPercentage}%
                                             </span>
                                         ) : null}
@@ -686,7 +690,7 @@ export function PromoHorizontalCard({
 
                         <div className="shrink-0">
                             <span
-                                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white transition-colors group-hover:bg-primary-hover sm:w-auto"
+                                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-subtle transition-all duration-200 group-hover:bg-primary-hover sm:w-auto"
                             >
                                 Lihat Penawaran
                                 <ArrowRight

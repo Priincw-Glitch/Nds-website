@@ -277,7 +277,7 @@ function ServiceConsultCta({
                     </p>
                 </div>
                 <div className="flex lg:col-span-4 lg:col-start-9 lg:justify-end">
-                    <Button asChild size="lg" className="w-full sm:w-auto">
+                    <Button asChild size="lg" className="w-full font-bold sm:w-auto">
                         {internal ? (
                             <Link href={ctaHref}>
                                 <span>{ctaLabel}</span>
@@ -299,8 +299,8 @@ function ServiceConsultCta({
 function RelatedCard({ related }: { related: ServiceItem[] }) {
     return (
         <div className="gsap-reveal rounded-2xl border border-border-soft bg-white p-6 shadow-subtle">
-            <h4 className="border-b border-border-soft pb-3 text-sm font-semibold text-navy">
-                Layanan terkait lainnya
+            <h4 className="text-xs font-bold uppercase tracking-wider text-body-text border-b border-border-soft pb-3">
+                Layanan Terkait Lainnya
             </h4>
             <div className="mt-4 divide-y divide-border-soft">
                 {related.map((r) => (
@@ -323,16 +323,16 @@ function RelatedRail({ related }: { related: ServiceItem[] }) {
                         <Link
                             key={r.id}
                             href={route("services.show", r.slug)}
-                            className="group rounded-xl border border-border-soft bg-white p-5 shadow-subtle transition-[border-color,box-shadow] hover:border-primary/30 hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                            className="group rounded-2xl border border-border-soft bg-white p-5 shadow-subtle transition-all hover:border-primary/30 hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                         >
                             <div className="flex items-center gap-2.5">
                                 <ServiceIcon name={r.icon} className="h-4 w-4 text-tech-blue" />
-                                <span className="text-sm font-semibold text-navy">{r.name}</span>
+                                <span className="text-sm font-bold text-navy">{r.name}</span>
                             </div>
                             {r.short_description && (
                                 <p className="mt-2 text-xs leading-relaxed text-body-text">{r.short_description}</p>
                             )}
-                            <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
+                            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary">
                                 Selengkapnya
                                 <ChevronRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                             </span>
