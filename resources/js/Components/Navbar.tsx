@@ -4,6 +4,7 @@ import { route } from "ziggy-js";
 import { Menu, X, ChevronDown, UserRound, Phone } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { logoUrl } from "@/utils/assets";
+import { WA_CONTACT_MESSAGE, waMeLink } from "@/utils/waLink";
 
 interface NavService {
     id: number;
@@ -106,6 +107,14 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
             : route("customer.dashboard")
         : route("login");
     const userLabel = user ? (user.role === "admin" ? "Dashboard" : "Akun") : "Masuk";
+
+    // Tombol "Hubungi Kami" membuka WhatsApp resmi NDS dengan pesan siap kirim.
+    // Nomor diambil dari Pengaturan Situs; tanpa nomor, tombol tetap menuju
+    // halaman kontak agar tidak pernah menjadi tautan mati.
+    const waContactHref = waMeLink(
+        settings?.contact_whatsapp || settings?.contact_phone,
+        WA_CONTACT_MESSAGE
+    );
 
     const [servicesOpen, setServicesOpen] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -446,14 +455,27 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                             <UserRound className="h-5 w-5" aria-hidden="true" />
                         </Link>
 
-                        <Link
-                            href={route("contact")}
-                            className={`inline-flex h-11 w-11 items-center justify-center transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${phoneTone} ${navFocusRing}`}
-                            aria-label="Hubungi Kami"
-                            title="Hubungi Kami"
-                        >
-                            <Phone className="h-5 w-5" aria-hidden="true" />
-                        </Link>
+                        {waContactHref ? (
+                            <a
+                                href={waContactHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`inline-flex h-11 w-11 items-center justify-center transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${phoneTone} ${navFocusRing}`}
+                                aria-label="Hubungi Kami via WhatsApp"
+                                title="Hubungi Kami via WhatsApp"
+                            >
+                                <Phone className="h-5 w-5" aria-hidden="true" />
+                            </a>
+                        ) : (
+                            <Link
+                                href={route("contact")}
+                                className={`inline-flex h-11 w-11 items-center justify-center transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${phoneTone} ${navFocusRing}`}
+                                aria-label="Hubungi Kami"
+                                title="Hubungi Kami"
+                            >
+                                <Phone className="h-5 w-5" aria-hidden="true" />
+                            </Link>
+                        )}
                     </div>
                 </div>
             </header>
@@ -640,13 +662,25 @@ export function Navbar({ preview }: { preview?: NavbarPreviewConfig } = {}) {
                                 >
                                     {userLabel}
                                 </Link>
-                                <Link
-                                    href={route("contact")}
-                                    onClick={() => setMobileOpen(false)}
-                                    className="flex min-h-11 items-center text-[15px] font-medium text-primary"
-                                >
-                                    Hubungi Kami
-                                </Link>
+                                {waContactHref ? (
+                                    <a
+                                        href={waContactHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={() => setMobileOpen(false)}
+                                        className="flex min-h-11 items-center text-[15px] font-medium text-primary"
+                                    >
+                                        Hubungi Kami
+                                    </a>
+                                ) : (
+                                    <Link
+                                        href={route("contact")}
+                                        onClick={() => setMobileOpen(false)}
+                                        className="flex min-h-11 items-center text-[15px] font-medium text-primary"
+                                    >
+                                        Hubungi Kami
+                                    </Link>
+                                )}
                             </div>
                         </motion.div>
                     </>

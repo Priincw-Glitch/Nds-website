@@ -1,13 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { router } from "@inertiajs/react";
 import { Trash2, AlertTriangle, X } from "lucide-react";
 
 export function DeleteButton({
     action,
     label = "item ini",
+    title = "Hapus item ini?",
+    confirmLabel = "Hapus",
+    description,
 }: {
     action: string;
     label?: string;
+    title?: string;
+    confirmLabel?: string;
+    description?: ReactNode;
 }) {
     const [open, setOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
@@ -84,7 +90,7 @@ export function DeleteButton({
                     setError(null);
                     setOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-danger-border bg-white px-2.5 py-1.5 text-xs font-semibold text-danger-fg transition-colors hover:bg-danger-bg hover:border-danger-fg"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-danger-border bg-white px-2.5 py-1.5 text-xs font-semibold text-danger-fg transition-colors hover:border-danger-fg hover:bg-danger-bg"
                 title={`Hapus ${label}`}
             >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -93,29 +99,51 @@ export function DeleteButton({
 
             {open && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy/50 backdrop-blur-xs"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="delete-dialog-title"
-                    aria-describedby="delete-dialog-description"
+                    className="fixed inset-0 z-50 flex items-end justify-center bg-navy/60 p-4 sm:items-center"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) close();
+                    }}
                 >
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-modal border border-border-soft">
-                        <div className="flex items-start gap-4">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-danger-bg text-danger-fg">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="delete-dialog-title"
+                        aria-describedby="delete-dialog-description"
+                        className="w-full max-w-md overflow-hidden rounded-2xl border border-border-soft bg-white shadow-modal"
+                    >
+                        <div className="flex items-start gap-3.5 p-5 sm:p-6">
+                            <span
+                                aria-hidden="true"
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger-bg text-danger-fg"
+                            >
                                 <AlertTriangle className="h-5 w-5" />
+                            </span>
+
+                            <div className="min-w-0 flex-1">
+                                <h2
+                                    id="delete-dialog-title"
+                                    className="text-base font-bold leading-snug text-navy"
+                                >
+                                    {title}
+                                </h2>
+                                <div
+                                    id="delete-dialog-description"
+                                    className="mt-1.5 text-sm leading-relaxed text-body-text"
+                                >
+                                    {description ?? (
+                                        <>
+                                            Anda akan menghapus <strong className="font-semibold text-navy">{label}</strong>.
+                                            Tindakan ini permanen dan tidak dapat dibatalkan.
+                                        </>
+                                    )}
+                                </div>
                             </div>
-                            <div className="flex-1">
-                                <h3 id="delete-dialog-title" className="text-base font-bold text-navy">
-                                    Konfirmasi Hapus
-                                </h3>
-                                <p id="delete-dialog-description" className="mt-1 text-sm text-body-text">
-                                    Apakah Anda yakin ingin menghapus <strong className="text-navy">{label}</strong>? Tindakan ini tidak dapat dibatalkan.
-                                </p>
-                            </div>
+
                             <button
                                 type="button"
                                 onClick={close}
-                                className="text-body-text hover:text-navy rounded-md p-1"
+                                disabled={isDeleting}
+                                className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-body-text transition-colors hover:bg-light-gray hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50"
                                 aria-label="Tutup dialog"
                             >
                                 <X className="h-4 w-4" />
@@ -124,19 +152,19 @@ export function DeleteButton({
 
                         {error && (
                             <div
-                                className="mt-4 rounded-lg border border-danger-border bg-danger-bg p-3 text-xs font-medium text-danger-fg"
+                                className="mx-5 rounded-lg border border-danger-border bg-danger-bg p-3 text-xs font-medium text-danger-fg sm:mx-6"
                                 role="alert"
                             >
                                 {error}
                             </div>
                         )}
 
-                        <div className="mt-6 flex justify-end gap-2.5">
+                        <div className="mt-5 flex flex-col-reverse gap-2 border-t border-border-soft bg-light-gray/60 p-5 sm:mt-6 sm:flex-row sm:justify-end sm:p-6">
                             <button
                                 type="button"
                                 disabled={isDeleting}
                                 onClick={close}
-                                className="btn-secondary py-2 text-xs"
+                                className="btn-secondary min-h-11 w-full sm:w-auto"
                                 autoFocus
                             >
                                 Batal
@@ -145,9 +173,9 @@ export function DeleteButton({
                                 type="button"
                                 disabled={isDeleting}
                                 onClick={confirm}
-                                className="btn-danger py-2 text-xs"
+                                className="btn-danger min-h-11 w-full sm:w-auto"
                             >
-                                {isDeleting ? "Menghapus..." : "Ya, Hapus Sekarang"}
+                                {isDeleting ? "Menghapus..." : confirmLabel}
                             </button>
                         </div>
                     </div>

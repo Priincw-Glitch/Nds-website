@@ -161,7 +161,7 @@ export function ServiceTargetsSection() {
             aria-label="SLA Kecepatan"
             onPointerEnter={() => setIsHovered(true)}
             onPointerLeave={() => setIsHovered(false)}
-            className="group/panel relative overflow-hidden bg-white py-14 lg:py-20"
+            className="group/panel relative overflow-hidden bg-white pt-10 pb-14 lg:pt-12 lg:pb-20"
         >
             {/* Cahaya biru sangat lembut di sisi kanan, memberi kedalaman tanpa mengganggu teks */}
             <div

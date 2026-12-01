@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@inertiajs/react";
+import { Link, usePage } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Transition } from "motion/react";
-import { ArrowRight, ChevronLeft, ChevronRight, Clock, ImageOff } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Clock, ImageOff, MessageSquare } from "lucide-react";
 import { SectionHeading } from "@/Components/SectionHeading";
-import { PromoDetailModal } from "@/Components/PromoDetailModal";
+import { HomePromoPopup } from "@/Components/HomePromoPopup";
 import { Button } from "@/Components/ui/button";
 import {
     formatRupiah,
@@ -16,6 +16,7 @@ import {
     getPromoValidityStatus,
     usePromoNow,
 } from "@/Components/PromoCard";
+import { promoWhatsAppUrl } from "@/utils/waLink";
 import type { PromoItem } from "@/types";
 
 // Showcase promo Beranda: satu penawaran utama dengan visual lanskap besar dan
@@ -85,10 +86,12 @@ function FeaturedPromo({
     onOpen,
     now,
     active,
+    whatsappNumber,
 }: {
     promo: PromoItem;
     onOpen: (promo: PromoItem) => void;
     now: number;
+    whatsappNumber?: string | null;
     // Lapisan yang sedang tidak tayang tetap ada di DOM (untuk transisi), jadi
     // kontrolnya harus keluar dari urutan Tab agar tidak bisa difokus diam-diam.
     active: boolean;
@@ -96,6 +99,9 @@ function FeaturedPromo({
     const pricing = getPromoPricingInfo(promo);
     const validity = getPromoValidityStatus(promo);
     const countdown = getPromoCountdown(promo, now);
+    // Aksi WhatsApp langsung dari kartu unggulan, memakai helper yang sama
+    // dengan popup sehingga nomor dan isi pesannya identik.
+    const waHref = promoWhatsAppUrl(whatsappNumber, promo.title);
     const showOriginalPrice =
         pricing.originalPrice !== null &&
         pricing.finalPrice !== null &&
@@ -131,12 +137,6 @@ function FeaturedPromo({
                     {promo.title}
                 </h3>
 
-                {promo.description && (
-                    <p className="mt-4 line-clamp-4 text-[15px] leading-relaxed text-body-text">
-                        {promo.description}
-                    </p>
-                )}
-
                 {pricing.hasPricing && (
                     <div className="mt-6 border-t border-border-soft pt-5">
                         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -169,15 +169,30 @@ function FeaturedPromo({
                     <span>{countdown ?? validity.dateLabel}</span>
                 </p>
 
-                <Button
-                    type="button"
-                    variant="primary"
-                    tabIndex={active ? undefined : -1}
-                    onClick={() => onOpen(promo)}
-                    className="mt-6 w-full sm:w-auto sm:self-start"
-                >
-                    Lihat Detail Promo
-                </Button>
+                <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Button
+                        type="button"
+                        variant="primary"
+                        tabIndex={active ? undefined : -1}
+                        onClick={() => onOpen(promo)}
+                        className="w-full sm:w-auto"
+                    >
+                        Lihat Detail Promo
+                    </Button>
+                    {waHref && (
+                        <Button asChild variant="secondary" className="w-full sm:w-auto">
+                            <a
+                                href={waHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                tabIndex={active ? undefined : -1}
+                            >
+                                <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span>Hubungi Kami</span>
+                            </a>
+                        </Button>
+                    )}
+                </div>
             </div>
         </>
     );
@@ -187,60 +202,86 @@ function SupportingPromo({
     promo,
     onOpen,
     now,
+    whatsappNumber,
 }: {
     promo: PromoItem;
     onOpen: () => void;
     now: number;
+    whatsappNumber?: string | null;
 }) {
     const pricing = getPromoPricingInfo(promo);
     const validity = getPromoValidityStatus(promo);
     const countdown = getPromoCountdown(promo, now);
+    // Baris pendukung tetap membuka detail saat diklik; tombol WhatsApp di
+    // sisinya menjadi jalan pintas langsung dengan nama promo yang sama.
+    const waHref = promoWhatsAppUrl(whatsappNumber, promo.title);
 
     return (
-        <button
-            type="button"
-            onClick={onOpen}
-            data-promo-id={promo.id}
-            data-promo-card
-            aria-label={`Lihat detail promo ${promo.title}`}
-            className="group flex w-full cursor-pointer items-center gap-4 py-4 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-reduce:transition-none"
-        >
-            <PromoArtwork
-                promo={promo}
-                className="h-16 w-16 shrink-0 rounded-md border border-border-soft"
-                paddingClassName="p-1.5"
-                compact
-            />
+        <div className="flex items-center gap-1">
+            <button
+                type="button"
+                onClick={onOpen}
+                data-promo-id={promo.id}
+                data-promo-card
+                aria-label={`Lihat detail promo ${promo.title}`}
+                className="group flex min-w-0 flex-1 cursor-pointer items-center gap-4 py-4 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-reduce:transition-none"
+            >
+                <PromoArtwork
+                    promo={promo}
+                    className="h-16 w-16 shrink-0 rounded-md border border-border-soft"
+                    paddingClassName="p-1.5"
+                    compact
+                />
 
-            <div className="min-w-0 flex-1">
-                <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-tech-blue">
-                    {getPromoCategory(promo)}
-                </span>
-                <h4 className="mt-0.5 line-clamp-2 text-sm font-bold leading-snug tracking-[-0.01em] text-navy">
-                    {promo.title}
-                </h4>
-                <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11px] text-body-text">
-                    {pricing.hasPricing && (
-                        <span className="font-bold tabular-nums text-navy">
-                            {formatRupiah(pricing.finalPrice ?? pricing.originalPrice)}
-                        </span>
-                    )}
-                    <span className="flex min-w-0 items-center gap-1">
-                        <Clock className="h-3 w-3 shrink-0 text-slate" aria-hidden="true" />
-                        <span className="truncate">{countdown ?? validity.dateLabel}</span>
+                <div className="min-w-0 flex-1">
+                    <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-tech-blue">
+                        {getPromoCategory(promo)}
                     </span>
+                    <h4 className="mt-0.5 line-clamp-2 text-sm font-bold leading-snug tracking-[-0.01em] text-navy">
+                        {promo.title}
+                    </h4>
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11px] text-body-text">
+                        {pricing.hasPricing && (
+                            <span className="font-bold tabular-nums text-navy">
+                                {formatRupiah(pricing.finalPrice ?? pricing.originalPrice)}
+                            </span>
+                        )}
+                        <span className="flex min-w-0 items-center gap-1">
+                            <Clock className="h-3 w-3 shrink-0 text-slate" aria-hidden="true" />
+                            <span className="truncate">{countdown ?? validity.dateLabel}</span>
+                        </span>
+                    </div>
                 </div>
-            </div>
 
-            <ArrowRight
-                className="h-4 w-4 shrink-0 text-slate transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-navy motion-reduce:transition-none motion-reduce:transform-none"
-                aria-hidden="true"
-            />
-        </button>
+                <ArrowRight
+                    className="h-4 w-4 shrink-0 text-slate transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-navy motion-reduce:transition-none motion-reduce:transform-none"
+                    aria-hidden="true"
+                />
+            </button>
+
+        {waHref && (
+            <a
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Hubungi Kami via WhatsApp untuk promo ${promo.title}`}
+                title="Hubungi Kami via WhatsApp"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate transition-colors duration-200 hover:bg-light-gray hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-reduce:transition-none"
+            >
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            </a>
+        )}
+        </div>
     );
 }
 
 export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
+    const inertiaPage = usePage();
+    const settings = (inertiaPage.props as any).settings || {};
+    // Nomor resmi NDS dari Pengaturan Situs, sumber yang sama dengan footer dan
+    // popup promo. Tanpa nomor, tombol WhatsApp tidak dirender sama sekali.
+    const whatsappNumber = settings.contact_whatsapp || settings.contact_phone;
+
     const [activePromo, setActivePromo] = useState<PromoItem | null>(null);
     const [[page, direction], setPage] = useState<[number, number]>([0, 1]);
     const now = usePromoNow();
@@ -419,6 +460,7 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
                                                 onOpen={() => {}}
                                                 now={now}
                                                 active={false}
+                                                whatsappNumber={whatsappNumber}
                                             />
                                         </div>
                                     ))}
@@ -441,6 +483,7 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
                                         onOpen={setActivePromo}
                                         now={now}
                                         active={true}
+                                        whatsappNumber={whatsappNumber}
                                     />
                                 </motion.div>
                             </AnimatePresence>
@@ -505,6 +548,7 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
                                                     promo={item}
                                                     onOpen={() => setActivePromo(item)}
                                                     now={now}
+                                                    whatsappNumber={whatsappNumber}
                                                 />
                                             </motion.div>
                                         ))}
@@ -516,7 +560,7 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
                 </div>
             </section>
 
-            <PromoDetailModal promo={activePromo} onClose={() => setActivePromo(null)} />
+            <HomePromoPopup promo={activePromo} onClose={() => setActivePromo(null)} />
         </>
     );
 }

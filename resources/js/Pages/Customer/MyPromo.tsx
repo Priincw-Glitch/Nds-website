@@ -73,11 +73,6 @@ export default function MyPromo({ purchases }: { purchases: PurchaseItem[] }) {
                                     {promo?.category && (
                                         <p className="mt-0.5 text-xs text-body-text">{promo.category.name}</p>
                                     )}
-                                    {promo?.description && (
-                                        <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-body-text">
-                                            {promo.description}
-                                        </p>
-                                    )}
 
                                     {/* Harga: hanya angka yang dikonfirmasi sistem promo */}
                                     {pricing?.hasPricing && (

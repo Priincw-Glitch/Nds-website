@@ -534,6 +534,8 @@ export default function PromosIndex({ promos, categories, stats, filters }: Prop
                                                     <DeleteButton
                                                         action={route("admin.promos.destroy", p.id)}
                                                         label={`promo "${p.title}"`}
+                                                        title="Hapus Promo?"
+                                                        confirmLabel="Hapus Promo"
                                                     />
                                                 </div>
                                             </td>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { ArrowRight, Clock } from "lucide-react";
-import { waNumber } from "@/utils/waLink";
+import { promoWhatsAppMessage, promoWhatsAppUrl, waNumber } from "@/utils/waLink";
 import { storageUrl } from "@/utils/assets";
 import type { PromoItem } from "@/types";
 
@@ -255,7 +255,15 @@ export interface ResolvedCta {
     isWhatsApp: boolean;
 }
 
-export function resolvePromoCta(promo: PromoItem, isPreview = false): ResolvedCta {
+export function resolvePromoCta(
+    promo: PromoItem,
+    isPreview = false,
+    /**
+     * Nomor WhatsApp resmi NDS dari Pengaturan Situs. CTA promo tanpa tautan
+     * sendiri selalu membuka WhatsApp lewat nomor ini, bukan halaman kontak.
+     */
+    whatsappNumber?: string | null
+): ResolvedCta {
     if (isPreview) {
         return {
             text: promo.cta_text?.trim() || "Hubungi Kami",
@@ -278,7 +286,8 @@ export function resolvePromoCta(promo: PromoItem, isPreview = false): ResolvedCt
     const isUrlPhone = /^(\+?62|08)[0-9]{8,15}$/.test(urlDigits);
     const isWaLink = rawUrl.includes("wa.me") || rawUrl.includes("whatsapp.com");
 
-    const message = encodeURIComponent(`Halo NDS, saya tertarik dengan promo "${promo.title}". Mohon informasinya.`);
+    // Satu isi pesan untuk semua promo; nama promo diambil dari data promo.
+    const message = encodeURIComponent(promoWhatsAppMessage(promo.title));
 
     if (isUrlPhone || isWaLink) {
         const phone = waNumber(urlDigits);
@@ -299,7 +308,7 @@ export function resolvePromoCta(promo: PromoItem, isPreview = false): ResolvedCt
     if (!rawUrl && isTextPhone) {
         return {
             text: "Hubungi via WhatsApp",
-            href: `https://wa.me/${waNumber(textDigits)}?text=${message}`,
+            href: promoWhatsAppUrl(textDigits, promo.title) || route("contact"),
             isExternal: true,
             isWhatsApp: true,
         };
@@ -316,7 +325,18 @@ export function resolvePromoCta(promo: PromoItem, isPreview = false): ResolvedCt
         return { text, href: rawUrl, isExternal: false, isWhatsApp: false };
     }
 
-    // Default fallback ke halaman Kontak NDS
+    // Fallback WhatsApp resmi: CTA promo harus membuka percakapan langsung.
+    const waHref = promoWhatsAppUrl(whatsappNumber, promo.title);
+    if (waHref) {
+        return {
+            text,
+            href: waHref,
+            isExternal: true,
+            isWhatsApp: true,
+        };
+    }
+
+    // Tanpa nomor terkonfigurasi, tetap arahkan ke halaman Kontak NDS.
     return {
         text,
         href: route("contact"),
@@ -378,7 +398,6 @@ const TONES = {
         mediaNote: "text-slate",
         category: "text-tech-blue",
         title: "text-navy",
-        description: "text-body-text",
         divider: "border-border-soft",
         price: "text-navy",
         originalPrice: "text-slate line-through",
@@ -393,7 +412,6 @@ const TONES = {
         mediaNote: "text-white/70",
         category: "text-electric-light",
         title: "text-white",
-        description: "text-white/75",
         divider: "border-white/15",
         price: "text-white",
         originalPrice: "text-white/70 line-through",
@@ -463,11 +481,7 @@ function PromoContent({ promo, tone }: { promo: PromoItem; tone: PromoTone }) {
                 {promo.title}
             </h3>
 
-            {promo.description && (
-                <p className={`mt-1.5 line-clamp-2 text-xs leading-snug ${tone.description}`}>
-                    {promo.description}
-                </p>
-            )}
+            {/* Deskripsi promo hanya tampil di popup detail, bukan di kartu. */}
 
             {/* Harga dan CTA dikunci ke dasar kartu agar sejajar walau judul,
                 deskripsi, atau harga antar kartu berbeda panjangnya. */}
@@ -644,11 +658,6 @@ export function PromoHorizontalCard({
                         {promo.title}
                     </h3>
 
-                    {promo.description && (
-                        <p className={`mt-3.5 max-w-xl text-sm leading-relaxed sm:text-base ${tone.description}`}>
-                            {promo.description}
-                        </p>
-                    )}
                 </div>
 
                 <div className={`mt-8 border-t pt-6 ${tone.divider}`}>

@@ -366,8 +366,10 @@ export function ServicesProjectsGallery({
 
     if (!hasServices && !hasProjects) return null;
 
+    // Padding bawah lebih rapat: section SLA tepat di bawahnya dibaca sebagai
+    // lanjutan galeri, bukan section yang terpisah jauh.
     return (
-        <section id="services" className="overflow-hidden bg-white pt-14 pb-16 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-24">
+        <section id="services" className="overflow-hidden bg-white pt-14 pb-10 sm:pt-16 sm:pb-12 lg:pt-24 lg:pb-16">
             <div className="container-nds text-center">
                 <div className="gsap-reveal mx-auto max-w-2xl">
                     <h2 className="heading-2 text-balance text-navy">Layanan & Rekam Jejak Proyek</h2>
