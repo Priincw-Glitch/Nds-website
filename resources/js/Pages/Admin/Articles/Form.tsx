@@ -2,6 +2,7 @@ import { Head, Link, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { ArrowLeft, Save, FileText, Globe } from "lucide-react";
 import AdminLayout from "@/Layouts/AdminLayout";
+import { useImageCrop } from "@/hooks/useImageCrop";
 import { storageUrl } from "@/utils/assets";
 import type { ArticleItem } from "@/types";
 
@@ -27,7 +28,34 @@ export default function ArticleForm({ article, categories }: Props) {
         meta_description: article?.meta_description || "",
         is_published: article?.is_published ?? false,
         image: null as File | null,
+        remove_image: false,
     });
+
+    const imageCrop = useImageCrop({
+        aspect: 16 / 10,
+        maxDimension: 1600,
+        maxBytes: 2 * 1024 * 1024,
+        title: "Atur Gambar Artikel",
+        description:
+            "Gambar header artikel tampil dengan rasio 16:10 di halaman. Atur sendiri area, ukuran, dan posisi potongan foto.",
+        onApply: (file) => {
+            setData("image", file);
+            setData("remove_image", false);
+        },
+    });
+
+    const currentImage = isEdit && article?.image ? storageUrl(article.image) : null;
+    const shownImage = data.remove_image ? null : imageCrop.previewUrl ?? currentImage;
+
+    const handleRemoveImage = () => {
+        imageCrop.reset();
+        setData("image", null);
+        setData("remove_image", true);
+    };
+
+    const cancelRemoveImage = () => {
+        setData("remove_image", false);
+    };
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -161,20 +189,70 @@ export default function ArticleForm({ article, categories }: Props) {
                             <input
                                 type="file"
                                 accept=".jpg,.jpeg,.png,.webp"
-                                onChange={(e) => setData("image", e.target.files?.[0] || null)}
+                                onChange={(e) => {
+                                    imageCrop.select(e.target.files?.[0]);
+                                    e.target.value = "";
+                                }}
                                 className="input text-xs"
                             />
-                            {isEdit && article?.image && (
-                                <div className="mt-3 flex items-center gap-3">
-                                    <img
-                                        src={storageUrl(article.image)}
-                                        alt={article.title}
-                                        className="h-16 w-24 rounded-lg object-cover border border-border-soft"
-                                    />
-                                    <span className="text-xs text-body-text">Gambar aktif saat ini</span>
+                            <p className="form-hint">Rasio 16:10, maksimal 2MB. Anda dapat memotong gambar sebelum diunggah.</p>
+
+                            {shownImage && (
+                                <div className="mt-3">
+                                    <div className="relative aspect-[16/10] w-full max-w-xs overflow-hidden rounded-lg border border-border-soft bg-navy">
+                                        <img
+                                            src={shownImage}
+                                            alt={imageCrop.previewUrl ? "Pratinjau gambar artikel baru" : article?.title || "Gambar artikel"}
+                                            className="h-full w-full object-cover"
+                                        />
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                                        <span className="text-xs text-body-text">
+                                            {imageCrop.previewUrl ? "Pratinjau gambar baru." : "Gambar aktif saat ini."}
+                                        </span>
+                                        {imageCrop.previewUrl && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    imageCrop.reset();
+                                                    setData("image", null);
+                                                }}
+                                                className="text-xs font-semibold text-tech-blue hover:underline"
+                                            >
+                                                Batalkan gambar baru
+                                            </button>
+                                        )}
+                                        {!imageCrop.previewUrl && (
+                                            <button
+                                                type="button"
+                                                onClick={handleRemoveImage}
+                                                className="text-xs font-semibold text-crimson hover:underline"
+                                            >
+                                                Hapus gambar artikel
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
                             )}
+
+                            {data.remove_image && (
+                                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-crimson/30 bg-crimson/5 p-3">
+                                    <span className="text-xs font-medium text-navy">
+                                        Gambar akan dihapus saat artikel disimpan.
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={cancelRemoveImage}
+                                        className="text-xs font-semibold text-tech-blue hover:underline"
+                                    >
+                                        Pertahankan gambar
+                                    </button>
+                                </div>
+                            )}
+
+                            {imageCrop.error && <p className="form-error">{imageCrop.error}</p>}
                             {errors.image && <p className="form-error">{errors.image}</p>}
+                            {imageCrop.dialog}
                         </div>
 
                         <div className="flex items-center pt-6">

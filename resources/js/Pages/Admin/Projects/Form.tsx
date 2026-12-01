@@ -2,6 +2,7 @@ import { Head, Link, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { ArrowLeft, Save, FolderKanban, Image as ImageIcon } from "lucide-react";
 import AdminLayout from "@/Layouts/AdminLayout";
+import { useImageCrop } from "@/hooks/useImageCrop";
 import { storageUrl } from "@/utils/assets";
 import type { ProjectItem } from "@/types";
 
@@ -18,6 +19,24 @@ export default function ProjectForm({ project }: { project: ProjectItem | null }
         is_published: project?.is_published ?? true,
         thumbnail: null as File | null,
     });
+
+    const thumbnailCrop = useImageCrop({
+        aspect: 16 / 10,
+        maxDimension: 1600,
+        maxBytes: 2 * 1024 * 1024,
+        title: "Atur Foto Proyek",
+        description:
+            "Kartu proyek di beranda memakai rasio 16:10. Atur sendiri area, ukuran, dan posisi potongan foto.",
+        onApply: (file) => setData("thumbnail", file),
+    });
+
+    const currentThumbnail = isEdit && project?.thumbnail ? storageUrl(project.thumbnail) : null;
+    const shownThumbnail = thumbnailCrop.previewUrl ?? currentThumbnail;
+
+    const cancelNewThumbnail = () => {
+        thumbnailCrop.reset();
+        setData("thumbnail", null);
+    };
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -112,24 +131,62 @@ export default function ProjectForm({ project }: { project: ProjectItem | null }
                         </div>
 
                         <div>
-                            <label className="label">Foto Thumbnail (jpg, png, webp)</label>
+                            <label htmlFor="project-thumbnail" className="label">
+                                Foto Thumbnail (jpg, png, webp)
+                            </label>
                             <input
+                                id="project-thumbnail"
                                 type="file"
                                 accept=".jpg,.jpeg,.png,.webp"
-                                onChange={(e) => setData("thumbnail", e.target.files?.[0] || null)}
+                                onChange={(e) => {
+                                    thumbnailCrop.select(e.target.files?.[0]);
+                                    e.target.value = "";
+                                }}
                                 className="input text-xs"
                             />
-                            {isEdit && project?.thumbnail && (
-                                <div className="mt-3 flex items-center gap-3">
-                                    <img
-                                        src={storageUrl(project.thumbnail)}
-                                        alt={project.title}
-                                        className="h-16 w-24 rounded-lg object-cover border border-border-soft"
-                                    />
-                                    <span className="text-xs text-body-text">Thumbnail aktif</span>
+                            <p className="form-hint">
+                                Rasio 16:10, maksimal 2MB. Setelah memilih foto, pilih Pangkas atau
+                                Gunakan Gambar Asli.
+                            </p>
+
+                            {shownThumbnail ? (
+                                <div className="mt-3">
+                                    <div className="relative aspect-[16/10] w-full max-w-xs overflow-hidden rounded-lg border border-border-soft bg-navy">
+                                        <img
+                                            src={shownThumbnail}
+                                            alt={thumbnailCrop.previewUrl ? "Pratinjau foto proyek baru" : project?.title || "Foto proyek"}
+                                            className="h-full w-full object-cover"
+                                        />
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                                        <span className="text-xs text-body-text">
+                                            {thumbnailCrop.previewUrl
+                                                ? "Pratinjau foto baru. Foto lama tetap tersimpan sampai penyimpanan berhasil."
+                                                : "Foto aktif saat ini."}
+                                        </span>
+                                        {thumbnailCrop.previewUrl && (
+                                            <button
+                                                type="button"
+                                                onClick={cancelNewThumbnail}
+                                                className="text-xs font-semibold text-tech-blue hover:underline"
+                                            >
+                                                Batalkan foto baru
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="mt-3 flex aspect-[16/10] w-full max-w-xs flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong bg-light-gray px-4 text-center">
+                                    <ImageIcon className="h-5 w-5 text-slate" aria-hidden="true" />
+                                    <span className="text-[11px] font-medium text-body-text">
+                                        Belum ada foto proyek
+                                    </span>
                                 </div>
                             )}
+
+                            {thumbnailCrop.error && <p className="form-error">{thumbnailCrop.error}</p>}
                             {errors.thumbnail && <p className="form-error">{errors.thumbnail}</p>}
+                            {thumbnailCrop.dialog}
                         </div>
 
                         <div>

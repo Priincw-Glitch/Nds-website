@@ -12,18 +12,21 @@ class CompanySetting extends Model
 
     public const KEYS = [
         'logo_path',
-        'company_name', 'company_tagline', 'company_description',
+        // Ukuran logo di navbar publik (piksel). Dipakai bersama oleh Navbar
+        // dan pratinjau langsung di Pengaturan Situs.
+        'navbar_logo_height', 'navbar_logo_height_mobile',
+        'company_name', 'company_description',
         'contact_email', 'contact_phone', 'contact_address', 'contact_whatsapp',
-        'footer_description', 'seo_title', 'seo_description',
+        'seo_title', 'seo_description',
         'instagram', 'linkedin', 'youtube', 'facebook',
         // Susunan footer publik (JSON): navigasi dan urutan layanan terpilih.
         // Logo, kontak, dan URL sosmed tidak ikut di sini: semuanya tetap
         // dikelola lewat Pengaturan Situs agar tidak ada pengelola ganda.
         'footer_nav_links', 'footer_service_ids',
         // Pengaturan Konten Beranda (Homepage)
-        'hero_eyebrow', 'hero_title', 'hero_subtitle', 'hero_description',
+        'hero_title', 'hero_subtitle', 'hero_description',
         'hero_cta_text', 'hero_cta_url', 'hero_secondary_cta_text', 'hero_secondary_cta_url',
-        'hero_tagline', 'hero_bg_image',
+        'hero_bg_image',
         // Visibilitas Section Beranda
         'show_coverage_section', 'show_services_section', 'show_targets_section',
         'show_promos_section', 'show_articles_section', 'show_cta_section',

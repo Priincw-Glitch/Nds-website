@@ -43,6 +43,7 @@
         "pusher-js": "^8.6.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
+        "react-easy-crop": "^6.2.5",
         "swiper": "^14.3.0",
         "tailwind-merge": "^3.7.0",
         "ziggy-js": "^2.6.5"

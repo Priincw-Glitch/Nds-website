@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Promo;
 use App\Models\PromoCategory;
-use App\Models\ServiceCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class PromoCategoryManagementTest extends TestCase
@@ -345,27 +345,28 @@ class PromoCategoryManagementTest extends TestCase
     }
 
     /**
-     * Test 13: Edit promo mempertahankan service_category_id lama saat form hanya mengirim kategori promo
+     * Test 13: Edit promo memakai satu kategori promo; kolom kategori layanan
+     * lama sudah tidak ada lagi di tabel promos.
      */
-    public function test_update_promo_preserves_legacy_service_category(): void
+    public function test_update_promo_uses_single_promo_category(): void
     {
         $this->actingAs($this->admin);
 
-        $serviceCategory = ServiceCategory::create([
-            'name' => 'Application',
-            'slug' => 'application',
+        $previousCategory = PromoCategory::create([
+            'name' => 'Web Development',
+            'slug' => 'web-development',
             'sort_order' => 1,
         ]);
         $promoCategory = PromoCategory::create([
-            'name' => 'Web Development',
-            'slug' => 'web-development',
+            'name' => 'Network Infrastructure',
+            'slug' => 'network-infrastructure',
             'sort_order' => 3,
         ]);
 
         $promo = Promo::create([
             'title' => 'Promo Warisan Kategori',
             'slug' => 'promo-warisan-kategori',
-            'service_category_id' => $serviceCategory->id,
+            'promo_category_id' => $previousCategory->id,
             'discount_type' => 'none',
             'is_active' => true,
         ]);
@@ -377,6 +378,6 @@ class PromoCategoryManagementTest extends TestCase
         $response->assertSessionHasNoErrors();
         $promo->refresh();
         $this->assertEquals($promoCategory->id, $promo->promo_category_id);
-        $this->assertEquals($serviceCategory->id, $promo->service_category_id);
+        $this->assertFalse(Schema::hasColumn('promos', 'service_category_id'));
     }
 }

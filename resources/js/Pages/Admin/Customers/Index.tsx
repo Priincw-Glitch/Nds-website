@@ -1,6 +1,6 @@
 import { Head, Link, useForm, router } from '@inertiajs/react';
 import { route } from 'ziggy-js';
-import { Plus, Search, X, Eye, Users, UserPlus } from 'lucide-react';
+import { Plus, Search, X, Eye, Users, UserPlus, ClipboardCheck } from 'lucide-react';
 import { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { DeleteButton } from '@/Components/admin/DeleteButton';
@@ -83,6 +83,14 @@ export default function CustomersIndex({ customers, filters }: Props) {
                         Akun pelanggan dibuat dan dikelola dari Admin Panel; pelanggan login melalui portal NDS.
                     </p>
                 </div>
+                <Link
+                    href={route('admin.customers.registrations')}
+                    className="btn-secondary text-xs"
+                    title="Tinjau pendaftaran pelanggan yang masuk sebelum registrasi publik ditutup"
+                >
+                    <ClipboardCheck className="h-4 w-4" />
+                    <span>Pendaftaran Pelanggan</span>
+                </Link>
                 <button type="button" onClick={() => setShowCreate((v) => !v)} className="btn-secondary text-xs">
                     <Plus className="h-4 w-4" />
                     <span>Akun Tanpa Promo</span>

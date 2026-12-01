@@ -88,8 +88,20 @@ class ProjectAdminController extends Controller
 
     public function destroy(Project $project): RedirectResponse
     {
-        if ($project->thumbnail) Storage::disk('public')->delete($project->thumbnail);
+        // Baris dihapus lebih dulu supaya kegagalan menghapus berkas tidak
+        // meninggalkan proyek tanpa foto. Berkas baru dibuang setelah baris
+        // benar-benar terhapus.
+        $thumbnail = $project->thumbnail;
         $project->delete();
+
+        if ($thumbnail) {
+            try {
+                Storage::disk('public')->delete($thumbnail);
+            } catch (Throwable $e) {
+                Log::warning('Gagal menghapus thumbnail proyek', ['error' => $e->getMessage()]);
+            }
+        }
+
         $this->forgetHomeCache();
         return redirect()->route('admin.projects.index')->with('success', 'Proyek berhasil dihapus.');
     }

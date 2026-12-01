@@ -62,11 +62,6 @@ export default function Login({ status }: { status?: string }) {
                         </defs>
                         <rect width="100%" height="100%" fill="url(#login-grid)" />
                     </svg>
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-electric-light blur-3xl"
-                    />
-
                     <header className="relative z-10">
                         <Link
                             href={route('home')}
@@ -81,9 +76,9 @@ export default function Login({ status }: { status?: string }) {
                         <img
                             src={assetUrl("images/login-visual.svg")}
                             alt="Ilustrasi inti jaringan berlapis"
-                            className="mb-8 hidden h-44 w-44 select-none drop-shadow-xl transition-transform duration-700 hover:scale-105 sm:block sm:h-52 sm:w-52 lg:h-60 lg:w-60"
+                            className="mb-8 hidden h-44 w-44 select-none sm:block sm:h-52 sm:w-52 lg:h-60 lg:w-60"
                         />
-                        <h1 className="max-w-sm text-2xl font-bold tracking-tight text-navy sm:text-3xl">
+                        <h1 className="max-w-sm text-2xl font-semibold tracking-tight text-navy sm:text-3xl">
                             Akses Sistem Terpusat
                         </h1>
                         <p className="mt-2.5 max-w-xs text-sm leading-relaxed text-body-text">
@@ -100,23 +95,16 @@ export default function Login({ status }: { status?: string }) {
 
                 {/* Panel kanan: form login */}
                 <section className="relative flex w-full flex-col items-center justify-center bg-white p-6 sm:p-10 lg:w-[52%] lg:p-16 xl:w-[54%]">
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-electric-light/70 blur-3xl"
-                    />
-
                     <div className="relative z-10 w-full max-w-[430px]">
-                        <div className="rounded-2xl border border-border-soft bg-white p-8 shadow-default sm:p-10">
+                        <div className="rounded-xl border border-border-soft bg-white p-8 shadow-default sm:p-10">
                             <div className="mb-8 flex flex-col">
                                 <div className="mb-4 flex items-center justify-between">
                                     <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-tech-blue/20 bg-electric-light text-tech-blue">
                                         <KeyRound className="h-[18px] w-[18px]" />
                                     </span>
-                                    <span className="text-[11px] font-semibold uppercase tracking-widest text-body-text">
-                                        Portal Login
-                                    </span>
+                                    <span className="text-xs font-medium text-slate">Portal Login</span>
                                 </div>
-                                <h2 className="text-2xl font-bold tracking-tight text-navy">Login</h2>
+                                <h2 className="text-2xl font-semibold tracking-tight text-navy">Login</h2>
                                 <p className="mt-1 text-sm text-body-text">Masuk ke akun Anda</p>
                             </div>
 
@@ -205,7 +193,7 @@ export default function Login({ status }: { status?: string }) {
                                             type="checkbox"
                                             checked={data.remember}
                                             onChange={(e) => setData('remember', e.target.checked)}
-                                            className="h-4 w-4 cursor-pointer rounded border-border-strong accent-tech-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                                            className="h-4 w-4 cursor-pointer rounded border-border-strong accent-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                         />
                                         <span className="text-xs font-medium text-body-text transition-colors group-hover:text-navy">
                                             Ingat Saya
@@ -213,7 +201,7 @@ export default function Login({ status }: { status?: string }) {
                                     </label>
                                     <Link
                                         href={route('password.request')}
-                                        className="rounded py-1 text-xs font-medium text-tech-blue transition-colors hover:text-tech-blue-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        className="rounded py-1 text-xs font-medium text-primary transition-colors hover:text-primary-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                     >
                                         Lupa Password?
                                     </Link>
@@ -222,7 +210,7 @@ export default function Login({ status }: { status?: string }) {
                                 <button
                                     type="submit"
                                     disabled={processing}
-                                    className="group flex w-full items-center justify-center gap-2 rounded-lg bg-navy px-4 py-3 text-sm font-semibold tracking-wide text-white shadow-sm transition-all duration-200 hover:bg-deep-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-80"
+                                    className="group flex w-full items-center justify-center gap-2 rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-deep-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-80"
                                 >
                                     {processing ? (
                                         <>

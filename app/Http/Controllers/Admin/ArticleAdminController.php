@@ -72,21 +72,64 @@ class ArticleAdminController extends Controller
         $data = $request->validated();
         $data['is_published'] = $request->boolean('is_published');
 
+        // Urutan aman: simpan gambar baru dulu, baru ubah database, dan hapus
+        // gambar lama paling akhir. Bila penyimpanan gagal, artikel tetap
+        // memakai gambar lama dan tidak ada data yang berubah.
+        $newImage = null;
         if ($request->hasFile('image')) {
-            if ($article->image) Storage::disk('public')->delete($article->image);
-            $data['image'] = $request->file('image')->store('articles', 'public');
+            $newImage = $request->file('image')->store('articles', 'public');
+
+            if (! $newImage) {
+                return back()->withErrors([
+                    'image' => 'Gambar baru gagal disimpan. Gambar lama artikel tetap dipertahankan.',
+                ]);
+            }
         }
 
+        $oldImage = $article->image;
+        $removeImage = $request->boolean('remove_image');
+
+        if ($newImage) {
+            $data['image'] = $newImage;
+        } elseif ($removeImage) {
+            $data['image'] = null;
+        } else {
+            unset($data['image']);
+        }
+
+        unset($data['remove_image']);
+
         $article->update($data);
+
+        $currentImage = array_key_exists('image', $data) ? $data['image'] : $oldImage;
+
+        if ($oldImage && $oldImage !== $currentImage) {
+            $this->deleteImageIfUnused($oldImage, $article->id);
+        }
+
         Cache::forget('home_data');
         return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil diperbarui.');
     }
 
     public function destroy(Article $article): RedirectResponse
     {
-        if ($article->image) Storage::disk('public')->delete($article->image);
+        if ($article->image) {
+            $this->deleteImageIfUnused($article->image, $article->id);
+        }
         $article->delete();
         Cache::forget('home_data');
         return redirect()->route('admin.articles.index')->with('success', 'Artikel berhasil dihapus.');
+    }
+
+    /** File gambar dibiarkan bila artikel lain masih memakainya. */
+    private function deleteImageIfUnused(string $path, int $ignoreArticleId): void
+    {
+        $usedElsewhere = Article::where('image', $path)
+            ->whereKeyNot($ignoreArticleId)
+            ->exists();
+
+        if (! $usedElsewhere) {
+            Storage::disk('public')->delete($path);
+        }
     }
 }

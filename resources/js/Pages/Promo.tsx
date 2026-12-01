@@ -229,7 +229,7 @@ function Promo({ promos, categorySections = [], categories = [], filters, promo 
                                             role="tab"
                                             aria-selected={isActive}
                                             onClick={() => applyFilter("category", cat.slug)}
-                                            className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-4 text-xs font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                                            className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-4 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                                                 isActive
                                                     ? "border-navy bg-navy text-white shadow-xs"
                                                     : "border-border-soft bg-white text-navy hover:border-navy/40 hover:bg-slate-50/60"
@@ -238,10 +238,10 @@ function Promo({ promos, categorySections = [], categories = [], filters, promo 
                                             <span>{cat.name}</span>
                                             {typeof cat.count === "number" && cat.count > 0 && (
                                                 <span
-                                                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide ${
+                                                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                                         isActive
                                                             ? "bg-white/20 text-white"
-                                                            : "bg-slate-100 text-slate-600"
+                                                            : "bg-surface-muted text-body-text"
                                                     }`}
                                                 >
                                                     {cat.count}
@@ -290,7 +290,7 @@ function Promo({ promos, categorySections = [], categories = [], filters, promo 
                     {isFiltered && (
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4 text-xs text-body-text">
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-medium text-slate-500">Filter aktif:</span>
+                                <span className="font-medium text-slate">Filter aktif:</span>
                                 {activeCategory && (
                                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-border-soft bg-slate-50 px-2.5 py-1 font-semibold text-navy">
                                         Kategori:{" "}
@@ -318,7 +318,7 @@ function Promo({ promos, categorySections = [], categories = [], filters, promo 
                                         </button>
                                     </span>
                                 )}
-                                <span className="ml-1 text-slate-500">
+                                <span className="ml-1 text-slate">
                                     ({allPromos.length} penawaran ditampilkan)
                                 </span>
                             </div>
@@ -340,10 +340,10 @@ function Promo({ promos, categorySections = [], categories = [], filters, promo 
                 <div className="container-nds">
                     {displayedSections.length === 0 || allPromos.length === 0 ? (
                         <div className="mx-auto my-16 max-w-lg rounded-2xl border border-border-soft bg-white p-8 text-center sm:my-20 sm:p-12">
-                            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-tech-blue/30 text-tech-blue">
+                            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-border-soft text-slate">
                                 <Tag className="h-6 w-6" aria-hidden="true" />
                             </div>
-                            <h2 className="mt-5 text-lg font-bold text-navy sm:text-xl">Tidak ada promo ditemukan</h2>
+                            <h2 className="mt-5 text-lg font-semibold text-navy sm:text-xl">Tidak ada promo ditemukan</h2>
                             <p className="mt-2 text-sm leading-relaxed text-body-text">
                                 {isFiltered
                                     ? "Tidak ada penawaran aktif yang cocok dengan filter atau kata kunci saat ini. Coba kata kunci lain atau reset filter."
@@ -374,10 +374,10 @@ function Promo({ promos, categorySections = [], categories = [], filters, promo 
                                     <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between">
                                         <div>
                                             <div className="flex flex-wrap items-center gap-2.5">
-                                                <h2 className="text-xl font-bold tracking-[-0.02em] text-navy sm:text-2xl">
+                                                <h2 className="text-xl font-semibold tracking-[-0.02em] text-navy sm:text-2xl">
                                                     {section.name}
                                                 </h2>
-                                                <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                                <span className="inline-flex items-center rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-body-text">
                                                     {section.promos.length} Penawaran
                                                 </span>
                                             </div>
@@ -401,8 +401,15 @@ function Promo({ promos, categorySections = [], categories = [], filters, promo 
                                     </div>
 
                                     {/* Grid katalog padat: 2 kolom di ponsel, 2 di tablet,
-                                        3 di laptop, 4 di desktop lebar. */}
-                                    <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-5 xl:grid-cols-4">
+                                        3 di laptop, 4 di desktop lebar. Satu penawaran
+                                        memakai satu kolom penuh agar tidak setengah kosong. */}
+                                    <div
+                                        className={
+                                            section.promos.length === 1
+                                                ? "mt-4 grid max-w-[420px] grid-cols-1 gap-3"
+                                                : "mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-5 xl:grid-cols-4"
+                                        }
+                                    >
                                         {section.promos.map((item) => (
                                             <PromoCard key={item.id} promo={item} variant="light" />
                                         ))}

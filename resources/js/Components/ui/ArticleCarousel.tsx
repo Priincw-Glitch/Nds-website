@@ -22,11 +22,11 @@ interface NavigationState {
 }
 
 const baseButtonClass =
-    "flex h-11 w-11 items-center justify-center rounded-xl border bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
+    "flex h-11 w-11 items-center justify-center rounded-lg border bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
 
 /**
- * Card carousel for the Blog listing. Follows the Promo card grid rhythm:
- * 1 card on mobile, 2 on tablet, 4 on desktop, with the same gaps. No loop,
+ * Card carousel for the Blog listing. Follows the promo card grid rhythm:
+ * 1 card on mobile, 2 on tablet, 3 on desktop, with the same gaps. No loop,
  * no autoplay, and arrows stop at the first and last article.
  */
 export function ArticleCarousel<T>({
@@ -56,7 +56,7 @@ export function ArticleCarousel<T>({
                 spaceBetween={20}
                 breakpoints={{
                     640: { slidesPerView: 2, spaceBetween: 20 },
-                    1024: { slidesPerView: 4, spaceBetween: 24 },
+                    1024: { slidesPerView: 3, spaceBetween: 24 },
                 }}
                 loop={false}
                 autoplay={false}

@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PromoResource;
-use App\Http\Resources\ServiceCategoryResource;
 use App\Models\ActivityLog;
 use App\Models\Promo;
-use App\Models\ServiceCategory;
+use App\Models\PromoCategory;
+use App\Support\PromoImage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -36,7 +36,7 @@ class PromoController extends Controller
         if ($request->filled('category')) {
             $cat = $request->input('category');
             if (is_numeric($cat)) {
-                $query->where('service_category_id', (int) $cat);
+                $query->where('promo_category_id', (int) $cat);
             } else {
                 $query->whereHas('category', fn ($q) => $q->where('slug', $cat));
             }
@@ -76,9 +76,16 @@ class PromoController extends Controller
         return response()->json([
             'data' => PromoResource::collection($promos->items()),
             'stats' => $stats,
-            'categories' => ServiceCategoryResource::collection(
-                ServiceCategory::withCount('promos')->orderBy('sort_order')->orderBy('name')->get()
-            ),
+            'categories' => PromoCategory::withCount('promos')
+                ->orderBy('sort_order')->orderBy('name')->get()
+                ->map(fn (PromoCategory $category) => [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                    'slug' => $category->slug,
+                    'description' => $category->description,
+                    'sort_order' => $category->sort_order,
+                    'promos_count' => $category->promos_count,
+                ]),
             'meta' => [
                 'current_page' => $promos->currentPage(),
                 'last_page' => $promos->lastPage(),
@@ -152,16 +159,14 @@ class PromoController extends Controller
 
             if ($newPath) {
                 if ($promo->image && $promo->image !== $newPath) {
-                    Storage::disk('public')->delete($promo->image);
+                    PromoImage::deleteIfUnused($promo->image, $promo->id);
                 }
                 $data['image'] = $newPath;
             } else {
                 unset($data['image']);
             }
         } elseif ($request->boolean('remove_image')) {
-            if ($promo->image) {
-                Storage::disk('public')->delete($promo->image);
-            }
+            PromoImage::deleteIfUnused($promo->image, $promo->id);
             $data['image'] = null;
         } else {
             unset($data['image']);
@@ -182,9 +187,7 @@ class PromoController extends Controller
 
     public function destroy(Promo $promo): JsonResponse
     {
-        if ($promo->image) {
-            Storage::disk('public')->delete($promo->image);
-        }
+        PromoImage::deleteIfUnused($promo->image, $promo->id);
 
         ActivityLog::log('promo_deleted', "Admin deleted promo via mobile: {$promo->title}", $promo);
         $promo->delete();
@@ -207,6 +210,7 @@ class PromoController extends Controller
         $copy->slug = $slug;
         // Set sebagai nonaktif/draft agar admin bisa memeriksa dulu.
         $copy->is_active = false;
+        $copy->image = PromoImage::copy($promo->image);
         $copy->save();
 
         Cache::forget('home_data');
@@ -223,7 +227,7 @@ class PromoController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'service_category_id' => ['nullable', 'integer', 'exists:service_categories,id'],
+            'promo_category_id' => ['nullable', 'integer', 'exists:promo_categories,id'],
             'discount_type' => ['required', 'in:none,percentage,fixed,special_price'],
             'original_price' => ['nullable', 'numeric', 'min:0'],
             'discount_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],

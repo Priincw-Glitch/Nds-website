@@ -15,8 +15,13 @@ import {
     Eye,
     MessageSquare,
     CheckCircle2,
+    Monitor,
+    Smartphone,
+    RotateCcw,
 } from "lucide-react";
 import AdminLayout from "@/Layouts/AdminLayout";
+import { useImageCrop } from "@/hooks/useImageCrop";
+import { Navbar } from "@/Components/Navbar";
 
 interface Props {
     fields: Record<string, { label: string; type: string; group?: string }>;
@@ -26,10 +31,10 @@ interface Props {
 
 export default function SettingsEdit({ fields, values, activeTab = "company" }: Props) {
     const [currentTab, setCurrentTab] = useState<string>(activeTab);
-    const [logoPreview, setLogoPreview] = useState<string | null>(null);
-    const [heroPreview, setHeroPreview] = useState<string | null>(null);
+    // Status gulir pratinjau navbar. Default menampilkan kondisi sebelum scroll.
+    const [previewScrolled, setPreviewScrolled] = useState(false);
 
-    const { data, setData, post, processing, errors } = useForm<Record<string, string | File | null>>({
+    const { data, setData, post, processing, errors, reset } = useForm<Record<string, string | File | null>>({
         ...values,
         logo: null,
         hero_image: null,
@@ -37,33 +42,47 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
         _tab: currentTab,
     });
 
+    const logoCrop = useImageCrop({
+        maxDimension: 1024,
+        maxBytes: 2 * 1024 * 1024,
+        title: "Atur Logo Website",
+        description:
+            "Atur sendiri area dan ukuran potongan logo. Bingkai awal mengikuti rasio asli agar bentuknya tidak terpotong.",
+        onApply: (file) => setData("logo", file),
+    });
+
+    const heroCrop = useImageCrop({
+        aspect: 16 / 9,
+        maxDimension: 1920,
+        maxBytes: 4 * 1024 * 1024,
+        title: "Atur Gambar Latar Hero",
+        description:
+            "Gambar latar hero tampil selebar layar dengan rasio 16:9. Atur sendiri area, ukuran, dan posisi potongan gambar.",
+        onApply: (file) => setData("hero_image", file),
+    });
+
     const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            setData("logo", file);
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setLogoPreview(reader.result as string);
-            };
-            reader.readAsDataURL(file);
-        }
+        logoCrop.select(e.target.files?.[0]);
+        e.target.value = "";
     };
 
     const handleHeroImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            setData("hero_image", file);
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setHeroPreview(reader.result as string);
-            };
-            reader.readAsDataURL(file);
-        }
+        heroCrop.select(e.target.files?.[0]);
+        e.target.value = "";
     };
 
     const handleTabChange = (tabId: string) => {
         setCurrentTab(tabId);
         setData("_tab", tabId);
+    };
+
+    // Batalkan seluruh perubahan yang belum disimpan: form kembali ke nilai
+    // terakhir yang tersimpan dan pratinjau logo baru ikut dilepas.
+    const cancelChanges = () => {
+        reset();
+        logoCrop.reset();
+        heroCrop.reset();
+        setData("_tab", currentTab);
     };
 
     const submit = (e: React.FormEvent) => {
@@ -72,8 +91,8 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
             preserveScroll: true,
             forceFormData: true,
             onSuccess: () => {
-                setLogoPreview(null);
-                setHeroPreview(null);
+                logoCrop.reset();
+                heroCrop.reset();
             },
         });
     };
@@ -87,7 +106,33 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
         { id: "integration", label: "Integrasi", icon: MessageSquare },
     ];
 
-    const companyFields = Object.entries(fields).filter(([_, m]) => m.group === "company");
+    // Ukuran logo punya kontrol slider sendiri di kartu logo, bukan input teks biasa.
+    const companyFields = Object.entries(fields).filter(
+        ([key, m]) => m.group === "company" && !key.startsWith("navbar_")
+    );
+    const logoHeight = Number(data.navbar_logo_height) || 40;
+    const mobileLogoHeight = Number(data.navbar_logo_height_mobile) || 32;
+    const previewLogoSrc = logoCrop.previewUrl || logoUrl(values.logo_path);
+    // Atribut inert belum ada di tipe React 18 yang dipakai proyek ini.
+    const inertPreview = { inert: "" } as unknown as React.HTMLAttributes<HTMLDivElement>;
+    const logoSizeFields = [
+        {
+            key: "navbar_logo_height",
+            label: "Tinggi logo — desktop",
+            hint: "Navbar desktop setinggi 64px, jadi logo tetap proporsional di kisaran 20–48px.",
+            value: logoHeight,
+            min: 20,
+            max: 48,
+        },
+        {
+            key: "navbar_logo_height_mobile",
+            label: "Tinggi logo — mobile",
+            hint: "Berlaku di navbar dan header drawer mobile, dengan batas yang sama seperti validasi server (20–48px).",
+            value: mobileLogoHeight,
+            min: 20,
+            max: 48,
+        },
+    ] as const;
     const homepageFields = Object.entries(fields).filter(([_, m]) => m.group === "homepage" && m.type !== "checkbox");
     const homepageCheckboxes = Object.entries(fields).filter(([_, m]) => m.group === "homepage" && m.type === "checkbox");
     const contactFields = Object.entries(fields).filter(([_, m]) => m.group === "contact");
@@ -152,7 +197,7 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                             <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
                                 <div className="flex h-24 w-40 items-center justify-center rounded-xl border border-dashed border-border-strong bg-light-gray p-3">
                                     <img
-                                        src={logoPreview || logoUrl(values.logo_path)}
+                                        src={logoCrop.previewUrl || logoUrl(values.logo_path)}
                                         alt="Logo Preview"
                                         className="max-h-full max-w-full object-contain"
                                     />
@@ -177,7 +222,149 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                                             <Upload className="h-3.5 w-3.5" />
                                             <span>Unggah Logo Baru</span>
                                         </label>
+                                        {logoCrop.previewUrl && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    logoCrop.reset();
+                                                    setData("logo", null);
+                                                }}
+                                                className="ml-2 text-xs font-semibold text-tech-blue hover:underline"
+                                            >
+                                                Batalkan logo baru
+                                            </button>
+                                        )}
+                                        {logoCrop.error && <p className="form-error mt-2">{logoCrop.error}</p>}
                                         {errors.logo && <p className="form-error mt-2">{errors.logo}</p>}
+                                        {logoCrop.dialog}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Ukuran logo navbar: satu sumber untuk navbar publik dan pratinjau. */}
+                            <div className="mt-6 grid gap-5 border-t border-border-soft pt-5 sm:grid-cols-2">
+                                {logoSizeFields.map((field) => (
+                                    <div key={field.key}>
+                                        <div className="flex items-baseline justify-between gap-3">
+                                            <label
+                                                htmlFor={field.key}
+                                                className="text-xs font-semibold text-navy"
+                                            >
+                                                {field.label}
+                                            </label>
+                                            <span className="text-xs font-semibold tabular-nums text-tech-blue">
+                                                {field.value}px
+                                            </span>
+                                        </div>
+                                        <input
+                                            id={field.key}
+                                            type="range"
+                                            min={field.min}
+                                            max={field.max}
+                                            step={1}
+                                            value={field.value}
+                                            onChange={(e) =>
+                                                setData(field.key, e.target.value)
+                                            }
+                                            className="mt-2 h-1.5 w-full cursor-pointer accent-tech-blue"
+                                        />
+                                        <p className="mt-2 text-[11px] leading-relaxed text-body-text">
+                                            {field.hint}
+                                        </p>
+                                        {errors[field.key] && (
+                                            <p className="form-error">{errors[field.key]}</p>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Pratinjau navbar memakai komponen Navbar yang sama dengan
+                            situs publik, diumpani nilai form yang belum disimpan. */}
+                        <div className="rounded-2xl border border-border-soft bg-white p-6 shadow-subtle">
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft pb-4 mb-5">
+                                <div className="flex items-center gap-2">
+                                    <Eye className="h-4 w-4 text-tech-blue" />
+                                    <h2 className="text-sm font-bold text-navy">Pratinjau Navbar Langsung</h2>
+                                </div>
+                                <div className="flex gap-1 rounded-lg border border-border-soft bg-light-gray p-1">
+                                    {[
+                                        { scrolled: false, label: "Sebelum scroll" },
+                                        { scrolled: true, label: "Setelah scroll" },
+                                    ].map((option) => (
+                                        <button
+                                            key={option.label}
+                                            type="button"
+                                            onClick={() => setPreviewScrolled(option.scrolled)}
+                                            aria-pressed={previewScrolled === option.scrolled}
+                                            className={`rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                                                previewScrolled === option.scrolled
+                                                    ? "bg-white text-navy shadow-xs"
+                                                    : "text-body-text hover:text-navy"
+                                            }`}
+                                        >
+                                            {option.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <p className="mb-5 text-xs leading-relaxed text-body-text">
+                                Pratinjau belum diterapkan ke website publik. Perubahan tampil di sana
+                                setelah Anda menekan Simpan, dan tombol Batalkan Perubahan
+                                mengembalikan ke pengaturan tersimpan.
+                            </p>
+
+                            <div className="space-y-5">
+                                <div>
+                                    <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-body-text">
+                                        <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                                        Desktop
+                                    </p>
+                                    <div className="overflow-x-auto rounded-xl border border-border-soft">
+                                        <div
+                                            {...inertPreview}
+                                            aria-hidden="true"
+                                            className={`pointer-events-none min-w-[44rem] select-none ${
+                                                previewScrolled ? "bg-white" : "bg-navy"
+                                            }`}
+                                        >
+                                            <Navbar
+                                                preview={{
+                                                    mode: "desktop",
+                                                    scrolled: previewScrolled,
+                                                    logoHeight,
+                                                    mobileLogoHeight,
+                                                    logoSrc: previewLogoSrc,
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-body-text">
+                                        <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                                        Mobile
+                                    </p>
+                                    <div className="overflow-hidden rounded-xl border border-border-soft">
+                                        <div
+                                            {...inertPreview}
+                                            aria-hidden="true"
+                                            className={`pointer-events-none mx-auto w-full max-w-[24rem] select-none ${
+                                                previewScrolled ? "bg-white" : "bg-navy"
+                                            }`}
+                                        >
+                                            <Navbar
+                                                preview={{
+                                                    mode: "mobile",
+                                                    scrolled: previewScrolled,
+                                                    logoHeight,
+                                                    mobileLogoHeight,
+                                                    logoSrc: previewLogoSrc,
+                                                }}
+                                            />
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -229,7 +416,7 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                             <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
                                 <div className="relative h-28 w-48 overflow-hidden rounded-xl border border-border-soft bg-navy">
                                     <img
-                                        src={heroPreview || assetUrl(values.hero_bg_image || "images/hero-bg.jpg")}
+                                        src={heroCrop.previewUrl || assetUrl(values.hero_bg_image || "images/hero-bg.jpg")}
                                         alt="Hero Background Preview"
                                         className="h-full w-full object-cover opacity-60"
                                     />
@@ -257,7 +444,21 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                                             <Upload className="h-3.5 w-3.5" />
                                             <span>Unggah Gambar Latar Hero</span>
                                         </label>
+                                        {heroCrop.previewUrl && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    heroCrop.reset();
+                                                    setData("hero_image", null);
+                                                }}
+                                                className="ml-2 text-xs font-semibold text-tech-blue hover:underline"
+                                            >
+                                                Batalkan gambar baru
+                                            </button>
+                                        )}
+                                        {heroCrop.error && <p className="form-error mt-2">{heroCrop.error}</p>}
                                         {errors.hero_image && <p className="form-error mt-2">{errors.hero_image}</p>}
+                                        {heroCrop.dialog}
                                     </div>
                                 </div>
                             </div>
@@ -489,14 +690,25 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                 )}
 
                 {/* Submit button bar */}
-                <div className="flex items-center justify-between rounded-2xl border border-border-soft bg-white p-4 shadow-subtle">
+                <div className="flex flex-col gap-3 rounded-2xl border border-border-soft bg-white p-4 shadow-subtle sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-xs text-body-text">
                         Pastikan seluruh data yang diubah telah diverifikasi sebelum disimpan.
                     </p>
-                    <button type="submit" disabled={processing} className="btn-primary py-2.5">
-                        <Save className="h-4 w-4" />
-                        <span>{processing ? "Menyimpan pengaturan..." : "Simpan Perubahan Pengaturan"}</span>
-                    </button>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <button
+                            type="button"
+                            onClick={cancelChanges}
+                            disabled={processing}
+                            className="btn-secondary py-2.5"
+                        >
+                            <RotateCcw className="h-4 w-4" />
+                            <span>Batalkan Perubahan</span>
+                        </button>
+                        <button type="submit" disabled={processing} className="btn-primary py-2.5">
+                            <Save className="h-4 w-4" />
+                            <span>{processing ? "Menyimpan pengaturan..." : "Simpan Perubahan Pengaturan"}</span>
+                        </button>
+                    </div>
                 </div>
             </form>
         </AdminLayout>

@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Promo;
-use App\Models\ServiceCategory;
+use App\Models\PromoCategory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -272,7 +272,7 @@ class PromoTestDataSeeder extends Seeder
         $index = 0;
 
         foreach (self::CATEGORIES as $category) {
-            $serviceCategory = ServiceCategory::updateOrCreate(
+            $promoCategory = PromoCategory::updateOrCreate(
                 ['slug' => $category['slug']],
                 [
                     'name' => $category['name'],
@@ -296,7 +296,7 @@ class PromoTestDataSeeder extends Seeder
                         'title' => $promo['title'],
                         'description' => $promo['description'],
                         'image' => $imagePath,
-                        'service_category_id' => $serviceCategory->id,
+                        'promo_category_id' => $promoCategory->id,
                         'discount_type' => 'special_price',
                         'original_price' => $promo['normal_price'],
                         'discount_amount' => $promo['normal_price'] - $promo['promo_price'],

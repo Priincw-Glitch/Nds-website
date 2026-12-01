@@ -17,12 +17,14 @@ class SettingAdminController extends Controller
     private array $settings = [
         // Profil Perusahaan
         'company_name' => ['label' => 'Nama Perusahaan', 'type' => 'text', 'group' => 'company'],
-        'company_tagline' => ['label' => 'Tagline Perusahaan', 'type' => 'text', 'group' => 'company'],
         'company_description' => ['label' => 'Deskripsi Singkat', 'type' => 'textarea', 'group' => 'company'],
-        'footer_description' => ['label' => 'Deskripsi Footer', 'type' => 'textarea', 'group' => 'company'],
+
+        // Ukuran logo navbar. Nilainya dibaca Navbar publik dan pratinjau
+        // langsung, jadi satu sumber untuk keduanya.
+        'navbar_logo_height' => ['label' => 'Tinggi Logo Navbar (Desktop)', 'type' => 'number', 'group' => 'company', 'default' => '40'],
+        'navbar_logo_height_mobile' => ['label' => 'Tinggi Logo Navbar (Mobile)', 'type' => 'number', 'group' => 'company', 'default' => '32'],
 
         // Konten Beranda (Homepage)
-        'hero_eyebrow' => ['label' => 'Badge / Label Hero', 'type' => 'text', 'group' => 'homepage'],
         'hero_title' => ['label' => 'Judul Utama Hero (H1)', 'type' => 'text', 'group' => 'homepage'],
         'hero_subtitle' => ['label' => 'Teks Sorot Judul Hero', 'type' => 'text', 'group' => 'homepage'],
         'hero_description' => ['label' => 'Deskripsi Hero', 'type' => 'textarea', 'group' => 'homepage'],
@@ -30,7 +32,6 @@ class SettingAdminController extends Controller
         'hero_cta_url' => ['label' => 'Tujuan Tombol CTA Utama (URL)', 'type' => 'text', 'group' => 'homepage'],
         'hero_secondary_cta_text' => ['label' => 'Teks Tombol CTA Sekunder', 'type' => 'text', 'group' => 'homepage'],
         'hero_secondary_cta_url' => ['label' => 'Tujuan Tombol CTA Sekunder (URL)', 'type' => 'text', 'group' => 'homepage'],
-        'hero_tagline' => ['label' => 'Tagline Pojok Hero', 'type' => 'text', 'group' => 'homepage'],
 
         // Sakelar Visibilitas Section Beranda
         'show_coverage_section' => ['label' => 'Tampilkan Section Cek Jangkauan', 'type' => 'checkbox', 'group' => 'homepage'],
@@ -89,6 +90,9 @@ class SettingAdminController extends Controller
             $meta = $this->settings[$key];
             if ($meta['type'] === 'checkbox') {
                 $rules[$key] = ['nullable', 'string', 'in:0,1'];
+            } elseif ($meta['type'] === 'number') {
+                // Batasi agar logo tidak pernah membuat navbar terlalu tinggi.
+                $rules[$key] = ['nullable', 'integer', 'min:20', 'max:48'];
             } elseif (str_starts_with($key, 'tawk_')) {
                 // ID Tawk.to dipakai menyusun URL embed, jadi dibatasi ke karakter aman.
                 $rules[$key] = ['nullable', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]*$/'];
@@ -97,7 +101,32 @@ class SettingAdminController extends Controller
             }
         }
 
-        $data = $request->validate($rules);
+        // Tujuan CTA boleh tautan eksternal http(s), path internal (/halaman),
+        // atau anchor (#section). Format lain ditolak agar tidak jatuh ke
+        // navigasi Inertia yang salah.
+        $ctaUrlRule = function (string $attribute, mixed $value, \Closure $fail): void {
+            $url = trim((string) $value);
+            if ($url === '') {
+                return;
+            }
+
+            $isInternal = str_starts_with($url, '/') && ! str_starts_with($url, '//');
+            $isAnchor = str_starts_with($url, '#') && strlen($url) > 1;
+            $isExternal = filter_var($url, FILTER_VALIDATE_URL) !== false
+                && preg_match('#^https?://#i', $url) === 1;
+
+            if (! $isInternal && ! $isAnchor && ! $isExternal) {
+                $fail('Tujuan CTA harus diawali https://, http://, path internal seperti /kontak, atau anchor seperti #layanan.');
+            }
+        };
+
+        $rules['hero_cta_url'][] = $ctaUrlRule;
+        $rules['hero_secondary_cta_url'][] = $ctaUrlRule;
+        $rules['contact_email'] = ['nullable', 'email', 'max:255'];
+
+        $data = $request->validate($rules, [
+            'contact_email.email' => 'Format email kontak tidak valid, contoh: nama@domain.com.',
+        ]);
 
         // Validasi upload file gambar
         $request->validate([
@@ -136,7 +165,7 @@ class SettingAdminController extends Controller
                 CompanySetting::set($key, $val, 'text');
             } else {
                 $val = $data[$key] ?? '';
-                CompanySetting::set($key, $val, $meta['type']);
+                CompanySetting::set($key, (string) $val, $meta['type']);
             }
         }
 

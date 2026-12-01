@@ -21,7 +21,6 @@ class StorePromoRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:255', 'unique:promos,slug,' . ($id ?? 'NULL')],
             'promo_category_id' => ['nullable', 'exists:promo_categories,id'],
-            'service_category_id' => ['nullable', 'exists:service_categories,id'],
             'description' => ['nullable', 'string'],
             'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
 
@@ -53,7 +52,6 @@ class StorePromoRequest extends FormRequest
             'slug.required' => 'Slug promo wajib diisi.',
             'slug.unique' => 'Slug promo sudah digunakan, gunakan slug lain.',
             'promo_category_id.exists' => 'Kategori promo yang dipilih tidak ditemukan. Pilih kategori yang masih tersedia.',
-            'service_category_id.exists' => 'Kategori layanan yang dipilih tidak valid.',
             'discount_type.required' => 'Pilih jenis penawaran promo.',
             'discount_type.in' => 'Jenis penawaran tidak valid.',
             'original_price.min' => 'Harga normal tidak boleh bernilai negatif.',

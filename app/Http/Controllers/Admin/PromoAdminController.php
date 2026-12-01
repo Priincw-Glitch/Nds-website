@@ -7,12 +7,11 @@ use App\Http\Requests\StorePromoRequest;
 use App\Http\Requests\UpdatePromoRequest;
 use App\Models\Promo;
 use App\Models\PromoCategory;
-use App\Models\ServiceCategory;
+use App\Support\PromoImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,15 +36,9 @@ class PromoAdminController extends Controller
         if ($request->filled('category')) {
             $cat = $request->input('category');
             if (is_numeric($cat)) {
-                $query->where(function ($builder) use ($cat) {
-                    $builder->where('promo_category_id', $cat)
-                        ->orWhere('service_category_id', $cat);
-                });
+                $query->where('promo_category_id', (int) $cat);
             } else {
-                $query->where(function ($builder) use ($cat) {
-                    $builder->whereHas('promoCategory', fn ($q) => $q->where('slug', $cat))
-                        ->orWhereHas('category', fn ($q) => $q->where('slug', $cat));
-                });
+                $query->whereHas('category', fn ($q) => $q->where('slug', $cat));
             }
         }
 
@@ -122,10 +115,6 @@ class PromoAdminController extends Controller
             $data['promo_category_id'] = $request->filled('promo_category_id') ? (int) $request->input('promo_category_id') : null;
         }
 
-        if ($request->has('service_category_id')) {
-            $data['service_category_id'] = $request->filled('service_category_id') ? (int) $request->input('service_category_id') : null;
-        }
-
         if ($request->hasFile('image')) {
             $data['image'] = $request->file('image')->store('promos', 'public');
             Log::info('Upload gambar promo', ['promo' => $data['slug'] ?? $data['title'] ?? null, 'path' => $data['image']]);
@@ -182,10 +171,6 @@ class PromoAdminController extends Controller
             $data['promo_category_id'] = $request->filled('promo_category_id') ? (int) $request->input('promo_category_id') : null;
         }
 
-        if ($request->has('service_category_id')) {
-            $data['service_category_id'] = $request->filled('service_category_id') ? (int) $request->input('service_category_id') : null;
-        }
-
         // Gambar: unggah yang baru dulu, hapus yang lama hanya setelah
         // unggahan berhasil — jika store() gagal, gambar lama tetap aman.
         if ($request->hasFile('image')) {
@@ -193,7 +178,7 @@ class PromoAdminController extends Controller
 
             if ($newPath) {
                 if ($promo->image && $promo->image !== $newPath) {
-                    Storage::disk('public')->delete($promo->image);
+                    PromoImage::deleteIfUnused($promo->image, $promo->id);
                 }
                 $data['image'] = $newPath;
                 Log::info('Ganti gambar promo', ['promo' => $promo->slug, 'path' => $newPath]);
@@ -202,9 +187,7 @@ class PromoAdminController extends Controller
                 unset($data['image']);
             }
         } elseif ($request->boolean('remove_image')) {
-            if ($promo->image) {
-                Storage::disk('public')->delete($promo->image);
-            }
+            PromoImage::deleteIfUnused($promo->image, $promo->id);
             $data['image'] = null;
         } else {
             unset($data['image']);
@@ -220,9 +203,7 @@ class PromoAdminController extends Controller
 
     public function destroy(Promo $promo): RedirectResponse
     {
-        if ($promo->image) {
-            Storage::disk('public')->delete($promo->image);
-        }
+        PromoImage::deleteIfUnused($promo->image, $promo->id);
 
         $promo->delete();
         Cache::forget('home_data');
@@ -243,11 +224,19 @@ class PromoAdminController extends Controller
         }
         $copy->slug = $slug;
         $copy->is_active = false; // Set sebagai nonaktif/draft agar admin bisa memeriksa dulu
+
+        $originalImage = $promo->image;
+        $copy->image = PromoImage::copy($originalImage);
         $copy->save();
 
         Cache::forget('home_data');
 
-        return redirect()->route('admin.promos.edit', $copy->id)->with('success', 'Promo berhasil diduplikasi. Silakan tinjau dan sesuaikan data promo salinan.');
+        $message = 'Promo berhasil diduplikasi. Silakan tinjau dan sesuaikan data promo salinan.';
+        if ($originalImage && ! $copy->image) {
+            $message .= ' Gambar promo gagal disalin, jadi salinan dibuat tanpa gambar. Promo asli tidak berubah.';
+        }
+
+        return redirect()->route('admin.promos.edit', $copy->id)->with('success', $message);
     }
 
     /**

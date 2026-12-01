@@ -47,7 +47,6 @@ class DatabaseSeeder extends Seeder
 
         $settings = [
             'company_name' => 'Nusantara Digital Solution',
-            'company_tagline' => 'Technology • Connectivity • Digital Solutions',
             'company_description' => 'Nusantara Digital Solution (NDS) adalah perusahaan teknologi yang menyediakan solusi digital terintegrasi untuk kebutuhan bisnis, mulai dari pengembangan web dan aplikasi hingga infrastruktur jaringan dan keamanan.',
             'footer_description' => 'Mitra solusi teknologi terpercaya untuk mengembangkan bisnis Anda melalui teknologi yang tepat.',
             'contact_email' => 'info@ndsdigital.id',
@@ -201,13 +200,13 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        // Contoh promo: kategorinya kategori layanan yang sudah ada (Solution).
+        // Contoh promo: kategori promo yang sudah ada (IT Consultant).
         Promo::updateOrCreate(
             ['slug' => 'gratis-konsultasi-it'],
             [
                 'title' => 'Gratis Konsultasi IT Awal',
                 'description' => 'Dapatkan sesi konsultasi awal bersama tim NDS untuk menganalisis kebutuhan teknologi bisnis Anda tanpa biaya.',
-                'service_category_id' => $solCat->id,
+                'promo_category_id' => PromoCategory::where('slug', 'it-consultant')->value('id'),
                 'discount_type' => 'percentage',
                 'discount_percentage' => 100,
                 'start_date' => now()->subDay(),

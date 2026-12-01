@@ -51,9 +51,11 @@ class ServiceAdminFormTest extends TestCase
             'service-hero-background',
             'hero_background_image',
             'remove_hero_background',
-            'MAX_HERO_BG_SIZE',
+            // Batas 4MB dan pembuatan pratinjau kini ditangani hook crop bersama.
+            'maxBytes: 4 * 1024 * 1024',
             '1920 × 1080',
-            'URL.createObjectURL(file)',
+            'useImageCrop',
+            'heroCrop.select',
         ] as $control) {
             $this->assertStringContainsString($control, $source, "Kontrol hero tidak ada: {$control}");
         }

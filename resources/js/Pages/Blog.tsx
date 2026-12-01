@@ -116,9 +116,9 @@ function Blog({ articles, categories, filters }: BlogProps) {
                     {articles.data.length === 0 ? (
                         <div className="gsap-reveal mt-12 rounded-2xl border border-border-soft bg-white p-12 text-center shadow-subtle">
                             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-light-gray text-body-text">
-                                <BookOpen className="h-6 w-6 text-tech-blue" />
+                                <BookOpen className="h-6 w-6 text-slate" />
                             </div>
-                            <h2 className="mt-4 text-lg font-bold text-navy">Tidak ada artikel ditemukan</h2>
+                            <h2 className="mt-4 text-lg font-semibold text-navy">Tidak ada artikel ditemukan</h2>
                             <p className="mt-1.5 text-sm text-body-text">
                                 Silakan gunakan kata kunci lain atau pilih kategori yang berbeda.
                             </p>
@@ -148,34 +148,37 @@ function Blog({ articles, categories, filters }: BlogProps) {
                                             <Link
                                                 href={route("blog.show", article.slug)}
                                                 draggable={false}
-                                                className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border-soft bg-white transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 hover:border-primary/30 hover:shadow-elevated"
+                                                className="group flex h-full flex-col overflow-hidden rounded-xl border border-border-soft bg-white transition-[border-color,box-shadow] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 hover:border-primary/30 hover:shadow-elevated"
                                             >
-                                                <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-light-gray">
-                                                    {article.image ? (
+                                                {article.image && (
+                                                    <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-light-gray">
                                                         <img
                                                             src={storageUrl(article.image)}
                                                             alt={article.title}
-                                                            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                                                            className="h-full w-full object-cover"
                                                             loading="lazy"
                                                             draggable={false}
                                                         />
-                                                    ) : (
-                                                        <div className="h-full w-full bg-navy" />
-                                                    )}
-                                                    {article.category && (
-                                                        <span className="absolute left-3 top-3 rounded-full bg-primary px-3 py-1 text-xs font-bold text-white shadow-xs">
+                                                        {article.category && (
+                                                            <span className="absolute left-3 top-3 rounded-md bg-navy px-2 py-0.5 text-[11px] font-medium text-white">
+                                                                {article.category.name}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                )}
+
+                                                <div className="flex flex-1 flex-col p-5">
+                                                    {!article.image && article.category && (
+                                                        <span className="mb-3 text-xs font-medium text-tech-blue">
                                                             {article.category.name}
                                                         </span>
                                                     )}
-                                                </div>
-
-                                                <div className="flex flex-1 flex-col p-5">
-                                                    <div className="flex items-center gap-2 text-xs text-body-text">
-                                                        <CalendarDays className="h-3.5 w-3.5 text-tech-blue" />
+                                                    <div className="flex items-center gap-2 text-xs text-slate">
+                                                        <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
                                                         <span>{formatDate(article.published_at)}</span>
                                                     </div>
 
-                                                    <h2 className="mt-3 line-clamp-2 text-base font-bold text-navy transition-colors group-hover:text-primary sm:text-lg">
+                                                    <h2 className="mt-3 line-clamp-2 text-base font-semibold text-navy transition-colors group-hover:text-primary sm:text-lg">
                                                         {article.title}
                                                     </h2>
 
@@ -187,8 +190,8 @@ function Blog({ articles, categories, filters }: BlogProps) {
                                                         <span className="min-w-0 truncate font-semibold text-body-text">
                                                             {article.author || "Tim NDS"}
                                                         </span>
-                                                        <span className="inline-flex shrink-0 items-center gap-1 font-bold text-primary group-hover:text-primary-hover">
-                                                            <span>Baca Artikel</span>
+                                                        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-primary group-hover:text-primary-hover">
+                                                            <span>Baca artikel</span>
                                                             <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
                                                         </span>
                                                     </div>
@@ -205,7 +208,7 @@ function Blog({ articles, categories, filters }: BlogProps) {
                                     {articles.current_page > 1 ? (
                                         <Link
                                             href={route("blog", { page: articles.current_page - 1, category: filters.category, q: filters.q })}
-                                            className="btn-secondary touch-target h-11 w-11 rounded-xl"
+                                            className="btn-secondary touch-target h-11 w-11 rounded-lg"
                                             aria-label="Halaman sebelumnya"
                                         >
                                             <ChevronLeft className="h-4 w-4" />
@@ -221,7 +224,7 @@ function Blog({ articles, categories, filters }: BlogProps) {
                                             key={page}
                                             href={route("blog", { page, category: filters.category, q: filters.q })}
                                             aria-current={page === articles.current_page ? "page" : undefined}
-                                            className={`flex h-11 w-11 items-center justify-center rounded-xl text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                                            className={`flex h-11 w-11 items-center justify-center rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                                                 page === articles.current_page
                                                     ? "bg-navy text-white shadow-xs"
                                                     : "border border-border-soft bg-white text-navy hover:bg-navy/5"
@@ -234,7 +237,7 @@ function Blog({ articles, categories, filters }: BlogProps) {
                                     {articles.current_page < articles.last_page ? (
                                         <Link
                                             href={route("blog", { page: articles.current_page + 1, category: filters.category, q: filters.q })}
-                                            className="btn-secondary touch-target h-11 w-11 rounded-xl"
+                                            className="btn-secondary touch-target h-11 w-11 rounded-lg"
                                             aria-label="Halaman berikutnya"
                                         >
                                             <ChevronRight className="h-4 w-4" />

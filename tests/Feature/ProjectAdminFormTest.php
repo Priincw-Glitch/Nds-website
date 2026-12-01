@@ -240,6 +240,54 @@ class ProjectAdminFormTest extends TestCase
         Storage::disk('public')->assertExists('projects/lama.jpg');
     }
 
+    /**
+     * Hapus dikirim sebagai POST + _method=DELETE karena web server produksi
+     * menolak verb DELETE sebelum request sampai ke Laravel. Route, middleware,
+     * dan controller destroy tetap yang sama.
+     */
+    public function test_admin_can_delete_project_with_method_spoofing_and_its_photo(): void
+    {
+        Storage::fake('public');
+        $project = Project::create([
+            'title' => 'Proyek Dihapus',
+            'slug' => 'proyek-dihapus',
+            'thumbnail' => 'projects/hapus.jpg',
+            'is_published' => true,
+        ]);
+        Storage::disk('public')->put('projects/hapus.jpg', 'foto');
+
+        $this->actingAs($this->admin())
+            ->post(route('admin.projects.destroy', $project->id), ['_method' => 'DELETE'])
+            ->assertRedirect(route('admin.projects.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('projects', ['id' => $project->id]);
+        Storage::disk('public')->assertMissing('projects/hapus.jpg');
+    }
+
+    public function test_customer_cannot_delete_project(): void
+    {
+        $project = Project::create([
+            'title' => 'Proyek Aman',
+            'slug' => 'proyek-aman',
+            'is_published' => true,
+        ]);
+
+        $customer = User::factory()->create([
+            'email' => 'customer@nds.test',
+            'username' => 'customer_nds',
+            'password' => Hash::make('Secret123!'),
+            'role' => 'customer',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($customer)
+            ->post(route('admin.projects.destroy', $project->id), ['_method' => 'DELETE'])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('projects', ['id' => $project->id]);
+    }
+
     public function test_duplicate_slug_is_reported_on_the_slug_field(): void
     {
         Project::create([

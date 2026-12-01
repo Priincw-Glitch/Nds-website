@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Promo;
-use App\Models\ServiceCategory;
+use App\Models\PromoCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -15,7 +15,7 @@ class PromoEditAndCardTest extends TestCase
     use RefreshDatabase;
 
     protected User $admin;
-    protected ServiceCategory $category;
+    protected PromoCategory $category;
 
     protected function setUp(): void
     {
@@ -26,7 +26,7 @@ class PromoEditAndCardTest extends TestCase
             'role' => 'admin',
         ]);
 
-        $this->category = ServiceCategory::first() ?? ServiceCategory::create([
+        $this->category = PromoCategory::first() ?? PromoCategory::create([
             'name' => 'Layanan Cloud',
             'slug' => 'layanan-cloud',
             'sort_order' => 1,
@@ -48,7 +48,7 @@ class PromoEditAndCardTest extends TestCase
         $data = [
             'title' => 'Promo Server Hemat 2026',
             'slug' => 'promo-server-hemat-2026',
-            'service_category_id' => $this->category->id,
+            'promo_category_id' => $this->category->id,
             'description' => 'Diskon server 20%',
             'discount_type' => 'percentage',
             'original_price' => 1000000,
@@ -285,7 +285,7 @@ class PromoEditAndCardTest extends TestCase
     {
         $this->actingAs($this->admin);
 
-        $newCategory = ServiceCategory::create([
+        $newCategory = PromoCategory::create([
             'name' => 'Hardware & Server',
             'slug' => 'hardware-server',
             'sort_order' => 2,
@@ -294,19 +294,19 @@ class PromoEditAndCardTest extends TestCase
         $promo = Promo::create([
             'title' => 'Promo Pengadaan Server',
             'slug' => 'promo-pengadaan-server',
-            'service_category_id' => $this->category->id,
+            'promo_category_id' => $this->category->id,
             'discount_type' => 'none',
             'is_active' => true,
         ]);
 
         $response = $this->put(route('admin.promos.update', $promo->id), [
-            'service_category_id' => $newCategory->id,
+            'promo_category_id' => $newCategory->id,
         ]);
 
         $response->assertRedirect(route('admin.promos.index'));
         $promo->refresh();
 
-        $this->assertEquals($newCategory->id, $promo->service_category_id);
+        $this->assertEquals($newCategory->id, $promo->promo_category_id);
         $this->assertEquals('Promo Pengadaan Server', $promo->title);
     }
 
@@ -457,21 +457,21 @@ class PromoEditAndCardTest extends TestCase
      */
     public function test_promo_page_returns_categorized_sections_and_eligible_categories(): void
     {
-        $cat1 = ServiceCategory::create(['name' => 'Web Development', 'slug' => 'web-development', 'sort_order' => 1]);
-        $cat2 = ServiceCategory::create(['name' => 'Network Management', 'slug' => 'network-management', 'sort_order' => 2]);
-        $emptyCat = ServiceCategory::create(['name' => 'Empty Service', 'slug' => 'empty-service', 'sort_order' => 3]);
+        $cat1 = PromoCategory::create(['name' => 'Web Development', 'slug' => 'web-development', 'sort_order' => 1]);
+        $cat2 = PromoCategory::create(['name' => 'Network Management', 'slug' => 'network-management', 'sort_order' => 2]);
+        PromoCategory::create(['name' => 'Empty Service', 'slug' => 'empty-service', 'sort_order' => 3]);
 
         Promo::create([
             'title' => 'Web Promo 1',
             'slug' => 'web-promo-1',
-            'service_category_id' => $cat1->id,
+            'promo_category_id' => $cat1->id,
             'is_active' => true,
         ]);
 
         Promo::create([
             'title' => 'Network Promo 1',
             'slug' => 'network-promo-1',
-            'service_category_id' => $cat2->id,
+            'promo_category_id' => $cat2->id,
             'is_active' => true,
         ]);
 

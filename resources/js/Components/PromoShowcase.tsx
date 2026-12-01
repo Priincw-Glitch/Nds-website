@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import type { Transition } from "motion/react";
 import { ArrowRight, ChevronLeft, ChevronRight, Clock, ImageOff } from "lucide-react";
 import { SectionHeading } from "@/Components/SectionHeading";
 import { PromoDetailModal } from "@/Components/PromoDetailModal";
@@ -21,13 +23,14 @@ import type { PromoItem } from "@/types";
 // kolom redaksi di sisinya, lalu penawaran pendukung sebagai daftar berindeks.
 // Sengaja bukan grid kartu, supaya tidak menyerupai katalog padat di /promo.
 //
-// Promo berputar seperti antrean: setelah 6 detik promo unggulan bergeser ke
-// kiri, promo pertama di "Penawaran Lainnya" naik ke posisi unggulan, dan promo
-// yang baru turun mengisi urutan terakhir. Seluruh lapisan promo ditumpuk di
-// satu sel grid yang sama, jadi tinggi showcase selalu ditentukan promo
-// terpanjang dan tidak meloncat saat berganti (lihat catatan di komposisi).
+// Promo berputar seperti antrean: setelah 8 detik promo unggulan bergeser ke
+// kiri, promo pertama di "Penawaran lainnya" naik ke posisi unggulan, dan promo
+// yang baru turun mengisi urutan terakhir. Rotasi berhenti saat kursor atau
+// fokus berada di section, dan tidak berjalan bila pengguna memilih reduced
+// motion. Lapisan slide ditumpuk absolut di dalam bingkai yang tingginya diukur
+// dari slide aktif, jadi section mengikuti tinggi promo saat ini.
 
-const ROTATE_INTERVAL_MS = 6000;
+const ROTATE_INTERVAL_MS = 8000;
 const SLIDE_DURATION = 0.58;
 // Kurva smooth ease-in-out: keluar cepat, masuk melambat tanpa pantulan/overshoot.
 const PREMIUM_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -37,11 +40,13 @@ function PromoArtwork({
     className,
     paddingClassName,
     compact = false,
+    onImageRatio,
 }: {
     promo: PromoItem;
     className: string;
     paddingClassName: string;
     compact?: boolean;
+    onImageRatio?: (ratio: number) => void;
 }) {
     const [failed, setFailed] = useState(false);
     const src = getPromoImageSrc(promo);
@@ -73,7 +78,13 @@ function PromoArtwork({
                 aria-hidden="true"
                 loading="lazy"
                 onError={() => setFailed(true)}
-                className={`absolute inset-0 h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.015] motion-reduce:transition-none motion-reduce:transform-none ${paddingClassName}`}
+                onLoad={(event) => {
+                    const { naturalWidth, naturalHeight } = event.currentTarget;
+                    if (naturalWidth > 0 && naturalHeight > 0) {
+                        onImageRatio?.(naturalWidth / naturalHeight);
+                    }
+                }}
+                className={`absolute inset-0 h-full w-full object-contain ${paddingClassName}`}
             />
         </div>
     );
@@ -84,6 +95,8 @@ function FeaturedPromo({
     onOpen,
     now,
     active,
+    imageRatio,
+    onImageRatio,
 }: {
     promo: PromoItem;
     onOpen: (promo: PromoItem) => void;
@@ -91,6 +104,10 @@ function FeaturedPromo({
     // Lapisan yang sedang tidak tayang tetap ada di DOM (untuk transisi), jadi
     // kontrolnya harus keluar dari urutan Tab agar tidak bisa difokus diam-diam.
     active: boolean;
+    // Rasio disimpan di induk per id promo, jadi bingkai tidak berubah dari 4:3
+    // ke rasio asli setiap kali slide baru dipasang.
+    imageRatio: number | null;
+    onImageRatio: (promoId: number, ratio: number) => void;
 }) {
     const pricing = getPromoPricingInfo(promo);
     const validity = getPromoValidityStatus(promo);
@@ -100,9 +117,18 @@ function FeaturedPromo({
         pricing.finalPrice !== null &&
         pricing.originalPrice > pricing.finalPrice;
 
+    // Bingkai mengikuti rasio asli gambar promo. Batas lebar berbasis tinggi
+    // layar menjaga poster portrait tidak memanjang melebihi area pandang,
+    // sementara gambar landscape tetap memakai lebar kolom penuh.
+    const frameRatio = imageRatio ?? 4 / 3;
+
+    // Poster portrait dan square memakai kolom gambar lebih ramping supaya
+    // detail tetap dekat dengan gambar dan separator tidak menyisakan celah.
+    const isNarrowFrame = frameRatio < 1.05;
+
     return (
         <>
-            {/* Visual lanskap: satu-satunya permukaan bergambar besar di section ini. */}
+            {/* Bingkai visual promo: satu-satunya permukaan bergambar besar di section ini. */}
             <button
                 type="button"
                 onClick={() => onOpen(promo)}
@@ -112,34 +138,47 @@ function FeaturedPromo({
                 data-promo-id={active ? promo.id : undefined}
                 data-promo-card={active ? true : undefined}
                 aria-label={`Lihat detail promo ${promo.title}`}
-                className="group relative block aspect-[4/3] w-full cursor-pointer overflow-hidden rounded-lg border border-border-soft bg-light-gray text-left shadow-subtle transition-colors duration-300 hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-reduce:transition-none sm:aspect-[3/2] lg:col-span-7 lg:aspect-[16/10] xl:col-span-8"
+                style={
+                    {
+                        aspectRatio: frameRatio,
+                        "--promo-ratio": frameRatio,
+                    } as CSSProperties
+                }
+                className={`group relative mx-auto block w-full max-w-[calc(58vh*var(--promo-ratio))] cursor-pointer overflow-hidden rounded-lg border border-border-soft bg-light-gray text-left shadow-subtle transition-colors duration-300 hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-reduce:transition-none sm:max-w-[min(calc(62vh*var(--promo-ratio)),calc(560px*var(--promo-ratio)))] lg:mx-0 lg:self-center ${
+                    isNarrowFrame ? "lg:col-span-5" : "lg:col-span-7 xl:col-span-8"
+                }`}
             >
                 <PromoArtwork
                     promo={promo}
                     className="absolute inset-0 h-full w-full"
                     paddingClassName="p-5 sm:p-8 lg:p-10"
+                    onImageRatio={(ratio) => onImageRatio(promo.id, ratio)}
                 />
             </button>
 
-            <div className="flex flex-col lg:col-span-5 lg:border-l lg:border-border-soft lg:pl-8 xl:col-span-4 xl:pl-10">
-                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-tech-blue">
+            <div
+                className={`flex flex-col lg:self-center lg:border-l lg:border-border-soft lg:py-1 lg:pl-8 xl:pl-10 ${
+                    isNarrowFrame ? "lg:col-span-7" : "lg:col-span-5 xl:col-span-4"
+                }`}
+            >
+                <p className="text-xs font-medium text-tech-blue">
                     {getPromoCategory(promo)}
                 </p>
 
-                <h3 className="mt-3 text-balance text-[26px] font-extrabold leading-[1.12] tracking-[-0.02em] text-navy sm:text-[32px]">
+                <h3 className="mt-2.5 text-balance text-[26px] font-semibold leading-[1.12] tracking-[-0.02em] text-navy sm:text-[32px]">
                     {promo.title}
                 </h3>
 
                 {promo.description && (
-                    <p className="mt-4 line-clamp-4 text-[15px] leading-relaxed text-body-text">
+                    <p className="mt-3 line-clamp-4 text-[15px] leading-relaxed text-body-text">
                         {promo.description}
                     </p>
                 )}
 
                 {pricing.hasPricing && (
-                    <div className="mt-6 border-t border-border-soft pt-5">
+                    <div className="mt-5 border-t border-border-soft pt-4">
                         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                            <span className="text-[26px] font-extrabold tracking-tight tabular-nums text-navy sm:text-[30px]">
+                            <span className="text-[26px] font-semibold tracking-tight tabular-nums text-navy sm:text-[30px]">
                                 {formatRupiah(pricing.finalPrice ?? pricing.originalPrice)}
                             </span>
                             {showOriginalPrice && (
@@ -163,7 +202,7 @@ function FeaturedPromo({
                     </div>
                 )}
 
-                <p className="mt-4 flex items-center gap-1.5 text-xs text-body-text">
+                <p className="mt-3.5 flex items-center gap-1.5 text-[13px] text-body-text">
                     <Clock className="h-3.5 w-3.5 shrink-0 text-slate" aria-hidden="true" />
                     <span>{countdown ?? validity.dateLabel}</span>
                 </p>
@@ -173,7 +212,7 @@ function FeaturedPromo({
                     variant="primary"
                     tabIndex={active ? undefined : -1}
                     onClick={() => onOpen(promo)}
-                    className="mt-6 w-full sm:w-auto sm:self-start"
+                    className="mt-5 w-full sm:w-auto sm:self-start"
                 >
                     Lihat Detail Promo
                 </Button>
@@ -212,15 +251,15 @@ function SupportingPromo({
             />
 
             <div className="min-w-0 flex-1">
-                <span className="block text-[10px] font-bold uppercase tracking-[0.08em] text-tech-blue">
+                <span className="block text-[11px] font-medium text-tech-blue">
                     {getPromoCategory(promo)}
                 </span>
-                <h4 className="mt-0.5 line-clamp-2 text-sm font-bold leading-snug tracking-[-0.01em] text-navy">
+                <h4 className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-navy">
                     {promo.title}
                 </h4>
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11px] text-body-text">
                     {pricing.hasPricing && (
-                        <span className="font-bold tabular-nums text-navy">
+                        <span className="font-semibold tabular-nums text-navy">
                             {formatRupiah(pricing.finalPrice ?? pricing.originalPrice)}
                         </span>
                     )}
@@ -242,7 +281,25 @@ function SupportingPromo({
 export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
     const [activePromo, setActivePromo] = useState<PromoItem | null>(null);
     const [[page, direction], setPage] = useState<[number, number]>([0, 1]);
+    const [isPaused, setIsPaused] = useState(false);
+    const prefersReducedMotion = useReducedMotion();
     const now = usePromoNow();
+
+    // Rasio gambar disimpan per id promo, bukan per lapisan slide, supaya
+    // bingkai tidak sempat tampil 4:3 lalu melompat saat slide baru dipasang.
+    const [imageRatios, setImageRatios] = useState<Record<number, number>>({});
+    const handleImageRatio = useCallback((promoId: number, ratio: number) => {
+        setImageRatios((current) =>
+            current[promoId] !== undefined && Math.abs(current[promoId] - ratio) <= 0.001
+                ? current
+                : { ...current, [promoId]: ratio }
+        );
+    }, []);
+
+    // Tinggi area unggulan diukur dari slide aktif lalu dianimasikan CSS, jadi
+    // section menyesuaikan promo portrait/landscape tanpa lompatan mendadak.
+    const [slideHeight, setSlideHeight] = useState<number | null>(null);
+    const slideRef = useRef<HTMLDivElement | null>(null);
 
     const total = promos.length;
     const canRotate = total > 1;
@@ -274,22 +331,20 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
 
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-    // Mengatur ulang timer rotasi otomatis 6 detik. Rotasi berjalan terus
-    // selama halaman tayang; posisi kursor tidak menghentikannya. Timer hanya
-    // diatur ulang oleh navigasi manual dan saat tab kembali aktif, jadi
-    // pengunjung yang mengarahkan kursor ke area promo tetap melihat promo
-    // berganti tiap 6 detik.
+    // Mengatur ulang timer rotasi otomatis. Timer berhenti saat section di-hover
+    // atau menerima fokus, dan diatur ulang oleh navigasi manual maupun saat tab
+    // kembali aktif.
     const resetTimer = useCallback(() => {
         if (timerRef.current) {
             clearInterval(timerRef.current);
             timerRef.current = null;
         }
-        if (!canRotate) return;
+        if (!canRotate || prefersReducedMotion || isPaused) return;
 
         timerRef.current = setInterval(() => {
             paginateRef.current(1);
         }, ROTATE_INTERVAL_MS);
-    }, [canRotate]);
+    }, [canRotate, isPaused, prefersReducedMotion]);
 
     // Jalankan timer saat komponen terpasang (mount)
     useEffect(() => {
@@ -315,7 +370,7 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
         };
     }, [resetTimer]);
 
-    // Navigasi manual: pindah promo sekaligus mereset hitungan 6 detik
+    // Navigasi manual: pindah promo sekaligus mereset hitungan rotasi
     const handleManualNavigation = useCallback(
         (newDirection: number) => {
             paginate(newDirection);
@@ -323,6 +378,20 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
         },
         [paginate, resetTimer]
     );
+
+    // useLayoutEffect menulis tinggi sebelum browser melukis, jadi tidak ada
+    // kilasan tinggi 0 saat slide baru dipasang.
+    useLayoutEffect(() => {
+        const node = slideRef.current;
+        if (!node) return;
+
+        const measure = () => setSlideHeight(node.getBoundingClientRect().height);
+        measure();
+
+        const observer = new ResizeObserver(measure);
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [page]);
 
     if (total === 0 || !currentPromo) return null;
 
@@ -341,7 +410,7 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
         }),
     };
 
-    const slideTransition = {
+    const slideTransition: Transition = {
         x: { duration: SLIDE_DURATION, ease: PREMIUM_EASE },
         opacity: { duration: 0.45, ease: "easeInOut" },
     };
@@ -351,6 +420,10 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
             <section
                 aria-label="Promo Pilihan"
                 className="overflow-x-clip bg-white py-16 lg:py-24"
+                onMouseEnter={() => setIsPaused(true)}
+                onMouseLeave={() => setIsPaused(false)}
+                onFocusCapture={() => setIsPaused(true)}
+                onBlurCapture={() => setIsPaused(false)}
             >
                 <div className="container-nds">
                     <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -389,57 +462,36 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
                         </div>
                     </div>
 
-                    <div className="mt-10 grid gap-8 border-t border-border-soft pt-8 lg:mt-12 lg:grid-cols-12 lg:gap-12 lg:pt-10">
+                    <div className="mt-10 grid gap-8 border-t border-border-soft pt-8 lg:mt-12 lg:grid-cols-12 lg:gap-10 lg:pt-10 xl:gap-12">
                         {/* Area promo unggulan: kartu promo berputar dengan transisi
-                            slide horizontal. Gambar dan teks berpindah bersamaan sebagai
-                            satu promo yang utuh. Container diberi overflow-hidden sehingga
-                            kartu yang masuk dan keluar terpotong rapi di batas container. */}
+                            slide horizontal. Lapisan slide diposisikan absolut di dalam
+                            bingkai setinggi slide aktif, jadi tinggi section mengikuti
+                            konten dan tetap bergerak halus saat promo berganti. */}
                         <div
                             role="group"
                             aria-label="Promo unggulan"
-                            className="relative overflow-hidden grid lg:col-span-12"
+                            className="relative overflow-hidden lg:col-span-12"
+                            style={{ height: slideHeight ?? undefined }}
                         >
-                            {/* Stabilizer sizer: menyamakan tinggi track grid dengan promo tertinggi agar transisi bebas lonjakan layout */}
-                            {total > 1 && (
-                                <div
-                                    className="invisible pointer-events-none col-start-1 row-start-1 grid gap-8 select-none lg:grid-cols-12 lg:gap-12"
-                                    aria-hidden="true"
-                                    tabIndex={-1}
-                                >
-                                    {promos.map((promo) => (
-                                        <div
-                                            key={`sizer-${promo.id}`}
-                                            className="col-start-1 row-start-1 grid gap-8 lg:grid-cols-12 lg:gap-12"
-                                            aria-hidden="true"
-                                            tabIndex={-1}
-                                        >
-                                            <FeaturedPromo
-                                                promo={promo}
-                                                onOpen={() => {}}
-                                                now={now}
-                                                active={false}
-                                            />
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-
                             <AnimatePresence initial={false} custom={direction} mode="sync">
                                 <motion.div
                                     key={page}
+                                    ref={slideRef}
                                     custom={direction}
                                     variants={slideVariants}
                                     initial="enter"
                                     animate="center"
                                     exit="exit"
                                     transition={slideTransition}
-                                    className="col-start-1 row-start-1 grid gap-8 lg:grid-cols-12 lg:gap-12 w-full"
+                                    className="absolute inset-x-0 top-0 grid w-full gap-8 lg:grid-cols-12 lg:gap-10 xl:gap-12"
                                 >
                                     <FeaturedPromo
                                         promo={currentPromo}
                                         onOpen={setActivePromo}
                                         now={now}
                                         active={true}
+                                        imageRatio={imageRatios[currentPromo.id] ?? null}
+                                        onImageRatio={handleImageRatio}
                                     />
                                 </motion.div>
                             </AnimatePresence>
@@ -481,9 +533,7 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
 
                         {supporting.length > 0 && (
                             <div className="lg:col-span-12">
-                                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate">
-                                    Penawaran Lainnya
-                                </p>
+                                <p className="text-sm font-medium text-slate">Penawaran lainnya</p>
                                 <div
                                     className={`mt-1 grid ${
                                         supporting.length > 1 ? "sm:grid-cols-2 sm:gap-x-10" : ""
@@ -493,11 +543,10 @@ export function PromoShowcase({ promos }: { promos: PromoItem[] }) {
                                         {supporting.map((item) => (
                                             <motion.div
                                                 key={item.id}
-                                                layout="position"
                                                 initial={{ opacity: 0 }}
                                                 animate={{ opacity: 1 }}
                                                 exit={{ opacity: 0 }}
-                                                transition={{ duration: 0.35, ease: PREMIUM_EASE }}
+                                                transition={{ duration: 0.25, ease: PREMIUM_EASE }}
                                                 className="border-b border-border-soft"
                                             >
                                                 <SupportingPromo

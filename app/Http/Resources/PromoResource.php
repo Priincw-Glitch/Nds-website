@@ -17,7 +17,6 @@ class PromoResource extends JsonResource
             'image' => $this->image,
             'image_url' => \App\Support\ApiAsset::url($request, $this->image),
             'promo_category_id' => $this->promo_category_id,
-            'service_category_id' => $this->service_category_id,
             'discount_type' => $this->discount_type,
             'original_price' => $this->original_price,
             'discount_percentage' => $this->discount_percentage,

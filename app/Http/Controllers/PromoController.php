@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Promo;
 use App\Models\PromoCategory;
-use App\Models\ServiceCategory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -37,22 +36,17 @@ class PromoController extends Controller
 
     /**
      * Data katalog promo (daftar + kategori + filter) yang dipakai index maupun show.
-     * Mengelompokkan promo ke dalam seksi kategori layanan (section-based categorized catalog).
+     * Kategori promo tunggal memakai tabel promo_categories.
      */
     private function catalog(Request $request): array
     {
-        // 1. Ambil kategori promo (atau fallback service_categories jika belum ada kategori promo)
-        $promoCategories = PromoCategory::orderBy('sort_order', 'asc')
+        // 1. Kategori promo adalah satu-satunya sumber pengelompokan katalog.
+        $categories = PromoCategory::orderBy('sort_order', 'asc')
             ->orderBy('name', 'asc')
             ->get();
 
-        $usePromoCategories = $promoCategories->isNotEmpty();
-        $categories = $usePromoCategories
-            ? $promoCategories
-            : ServiceCategory::orderBy('sort_order', 'asc')->orderBy('name', 'asc')->get();
-
         // 2. Query promo aktif
-        $promoQuery = Promo::active()->with(['category', 'promoCategory', 'serviceCategory']);
+        $promoQuery = Promo::active()->with('category');
 
         if ($request->filled('q')) {
             $q = trim($request->input('q'));
@@ -71,16 +65,9 @@ class PromoController extends Controller
         $eligibleCategories = [];
 
         foreach ($categories as $cat) {
-            $catPromos = $allPromos->filter(function ($p) use ($cat, $usePromoCategories) {
-                if ($usePromoCategories) {
-                    if ($p->promo_category_id) {
-                        return $p->promo_category_id === $cat->id;
-                    }
-                    return $p->service_category_id === $cat->id || ($p->serviceCategory?->slug === $cat->slug);
-                }
-
-                return $p->service_category_id === $cat->id;
-            })->values();
+            $catPromos = $allPromos
+                ->filter(fn ($p) => $p->promo_category_id === $cat->id)
+                ->values();
 
             if ($catPromos->isNotEmpty()) {
                 $eligibleCategories[] = [
@@ -102,12 +89,9 @@ class PromoController extends Controller
         }
 
         // 4. Promo tanpa kategori dikelompokkan ke "Penawaran Lainnya"
-        $uncategorized = $allPromos->filter(function ($p) use ($usePromoCategories) {
-            if ($usePromoCategories) {
-                return is_null($p->promo_category_id) && is_null($p->service_category_id);
-            }
-            return is_null($p->service_category_id);
-        })->values();
+        $uncategorized = $allPromos
+            ->filter(fn ($p) => is_null($p->promo_category_id))
+            ->values();
         if ($uncategorized->isNotEmpty()) {
             $eligibleCategories[] = [
                 'id' => 0,
@@ -138,17 +122,11 @@ class PromoController extends Controller
         if ($request->filled('category')) {
             $cat = $request->input('category');
             if ($cat === 'lainnya') {
-                $flatQuery->where(function ($b) {
-                    $b->whereNull('promo_category_id')->whereNull('service_category_id');
-                });
+                $flatQuery->whereNull('promo_category_id');
             } elseif ($cat === 'promo-terbatas' || $cat === 'terbatas') {
                 $flatQuery->whereNotNull('end_date');
             } else {
-                $flatQuery->where(function ($b) use ($cat) {
-                    $b->whereHas('promoCategory', fn ($q) => $q->where('slug', $cat))
-                        ->orWhereHas('category', fn ($q) => $q->where('slug', $cat))
-                        ->orWhereHas('serviceCategory', fn ($q) => $q->where('slug', $cat));
-                });
+                $flatQuery->whereHas('category', fn ($q) => $q->where('slug', $cat));
             }
         }
         $promosPaginated = $flatQuery->orderBy('sort_order', 'asc')
@@ -179,7 +157,7 @@ class PromoController extends Controller
             ->orderBy('sort_order', 'asc')
             ->orderByDesc('start_date')
             ->first([
-                'id', 'title', 'slug', 'description', 'image', 'service_category_id',
+                'id', 'title', 'slug', 'description', 'image', 'promo_category_id',
                 'discount_type', 'original_price', 'discount_percentage',
                 'discount_amount', 'final_price', 'start_date', 'end_date',
                 'cta_text', 'cta_url', 'is_featured', 'sort_order',

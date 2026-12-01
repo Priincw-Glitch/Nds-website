@@ -582,7 +582,7 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
                                                     </span>
                                                     {item.covered && (
                                                         <span
-                                                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                                                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                                                 item.covered === "available"
                                                                     ? "bg-success-bg text-success-fg"
                                                                     : item.covered === "development"
@@ -699,14 +699,14 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
                                         <span className="text-xs font-semibold text-primary">
                                             {result.service_name || selectedService}
                                         </span>
-                                        <h3 className="text-lg font-bold text-navy sm:text-xl">
+                                        <h3 className="text-lg font-semibold text-navy sm:text-xl">
                                             {result.title}
                                         </h3>
                                     </div>
                                 </div>
 
                                 <span
-                                    className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
+                                    className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
                                         result.status === "available"
                                             ? "badge-success"
                                             : result.status === "development"

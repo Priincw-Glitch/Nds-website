@@ -90,7 +90,6 @@ export interface PromoItem {
     description?: string | null;
     image?: string | null;
     promo_category_id?: number | null;
-    service_category_id?: number | null;
     category?: { id: number; name: string; slug: string } | null;
     discount_type?: "none" | "percentage" | "fixed" | "special_price";
     original_price?: number | null;
@@ -172,10 +171,12 @@ export interface ContactMessageItem {
 
 export interface CompanySettings {
     company_name?: string | null;
-    company_tagline?: string | null;
     company_description?: string | null;
     footer_description?: string | null;
     logo_path?: string | null;
+    // Tinggi logo navbar dalam piksel (desktop & mobile).
+    navbar_logo_height?: string | null;
+    navbar_logo_height_mobile?: string | null;
     contact_email?: string | null;
     contact_phone?: string | null;
     contact_whatsapp?: string | null;

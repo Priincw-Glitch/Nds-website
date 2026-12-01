@@ -3,6 +3,7 @@ import { route } from "ziggy-js";
 import { ArrowLeft, ExternalLink, FileText, Save } from "lucide-react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import RichTextEditor from "@/Components/admin/RichTextEditor";
+import { useImageCrop } from "@/hooks/useImageCrop";
 import { storageUrl } from "@/utils/assets";
 
 interface PageContent {
@@ -32,6 +33,27 @@ export default function PageEdit({ page }: { page: PageContent }) {
         remove_image: false,
         image: null as File | null,
     });
+
+    // Halaman Tentang Kami memakai gambar ini di section "Siapa kami" yang
+    // berbingkai potret (4:5 di desktop), jadi bingkai awal crop mengikutinya.
+    const isAboutPage = page.slug === "about";
+
+    const imageCrop = useImageCrop({
+        aspect: isAboutPage ? 4 / 5 : 16 / 9,
+        maxDimension: 1920,
+        maxBytes: 4 * 1024 * 1024,
+        title: isAboutPage ? "Atur Gambar Section Tentang Kami" : "Atur Gambar Halaman",
+        description: isAboutPage
+            ? "Gambar tampil di section \u201cSiapa kami\u201d pada halaman Tentang Kami. Atur sendiri area, ukuran, dan posisi potongan gambar."
+            : "Gambar halaman tampil melebar dengan rasio 16:9. Atur sendiri area, ukuran, dan posisi potongan gambar.",
+        onApply: (file) => {
+            setData("image", file);
+            setData("remove_image", false);
+        },
+    });
+
+    const currentImage = page.image ? storageUrl(page.image) : null;
+    const shownImage = data.remove_image ? null : imageCrop.previewUrl ?? currentImage;
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -128,33 +150,64 @@ export default function PageEdit({ page }: { page: PageContent }) {
 
                     <div className="mt-6 grid gap-5 border-t border-border-soft pt-5 sm:grid-cols-2">
                         <div>
-                            <label className="label">Gambar Halaman (opsional)</label>
+                            <label className="label">
+                                {isAboutPage ? "Gambar Section Tentang Kami" : "Gambar Halaman (opsional)"}
+                            </label>
                             <input
                                 type="file"
                                 accept=".jpg,.jpeg,.png,.webp"
-                                onChange={(e) => setData("image", e.target.files?.[0] || null)}
+                                onChange={(e) => {
+                                    imageCrop.select(e.target.files?.[0]);
+                                    e.target.value = "";
+                                }}
                                 className="input text-xs"
                             />
-                            {errors.image && <p className="form-error">{errors.image}</p>}
+                            <p className="form-hint">
+                                {isAboutPage
+                                    ? "Tampil di section \u201cSiapa kami\u201d, terpisah dari gambar layanan. Maksimal 4MB; pilih Pangkas atau Gunakan Gambar Asli."
+                                    : "Rasio 16:9, maksimal 4MB. Anda dapat memotong gambar sebelum diunggah."}
+                            </p>
 
-                            {page.image && (
+                            {(shownImage || currentImage) && (
                                 <div className="mt-3 space-y-2">
-                                    <img
-                                        src={storageUrl(page.image)}
-                                        alt={page.title}
-                                        className="h-24 w-full rounded-lg border border-border-soft object-cover sm:h-28"
-                                    />
+                                    {shownImage && (
+                                        <img
+                                            src={shownImage}
+                                            alt={imageCrop.previewUrl ? "Pratinjau gambar halaman baru" : page.title}
+                                            className="h-24 w-full rounded-lg border border-border-soft object-cover sm:h-28"
+                                        />
+                                    )}
+                                    {imageCrop.previewUrl && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                imageCrop.reset();
+                                                setData("image", null);
+                                            }}
+                                            className="text-xs font-semibold text-tech-blue hover:underline"
+                                        >
+                                            Batalkan gambar baru
+                                        </button>
+                                    )}
                                     <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-navy">
                                         <input
                                             type="checkbox"
                                             checked={data.remove_image}
-                                            onChange={(e) => setData("remove_image", e.target.checked)}
+                                            onChange={(e) => {
+                                                imageCrop.reset();
+                                                setData("image", null);
+                                                setData("remove_image", e.target.checked);
+                                            }}
                                             className="h-4 w-4 rounded text-tech-blue focus:ring-primary"
                                         />
                                         <span>Hapus gambar saat menyimpan</span>
                                     </label>
                                 </div>
                             )}
+
+                            {imageCrop.error && <p className="form-error">{imageCrop.error}</p>}
+                            {errors.image && <p className="form-error">{errors.image}</p>}
+                            {imageCrop.dialog}
                         </div>
 
                         <div>

@@ -2,22 +2,22 @@ import React, { useState } from "react";
 import { Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { ChevronRight } from "lucide-react";
-import { Spotlight } from "@/Components/ui/Spotlight";
 import { useHeroAnimation } from "@/hooks/useGsap";
 
 /**
  * Shared Hero sizing & spacing standard for public inner-pages.
  * Standardized across 1440px, 1024px, 768px, 430px, 390px, 375px:
- * - Desktop (>= 1024px): min-h-[27rem] (432px), pt-32 pb-16
- * - Tablet (>= 640px): sm:min-h-[23rem] (368px), sm:pt-28 sm:pb-14
- * - Mobile (< 640px): min-h-[20rem] (320px), pt-24 pb-12
- * - Vertically centered flex alignment to maintain exact geometry regardless of text length
+ * - Desktop (>= 1024px): min-h-[27rem] (432px), pt-28 pb-36
+ * - Tablet (>= 640px): sm:min-h-[23rem] (368px), sm:pt-24 sm:pb-28
+ * - Mobile (< 640px): min-h-[20rem] (320px), pt-24 pb-28
+ * - Vertically centered with a slightly larger bottom padding so the block sits
+ *   a little above the banner's vertical center and keeps space beneath it.
  */
 export const pageHeroSectionClass =
-    "relative flex min-h-[20rem] items-center overflow-hidden bg-navy pt-24 pb-12 sm:min-h-[23rem] sm:pt-28 sm:pb-14 lg:min-h-[27rem] lg:pt-32 lg:pb-16";
+    "relative flex min-h-[20rem] items-center overflow-hidden bg-navy pt-24 pb-28 sm:min-h-[23rem] sm:pt-24 sm:pb-28 lg:min-h-[27rem] lg:pt-28 lg:pb-36";
 
 export const pageHeroTitleClass =
-    "text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-[-0.025em] leading-[1.15] text-white text-balance";
+    "text-[1.75rem] sm:text-[2.125rem] lg:text-[2.75rem] font-semibold tracking-[-0.02em] leading-[1.15] text-white text-balance";
 
 export const pageHeroDescriptionClass =
     "text-sm sm:text-base lg:text-lg leading-relaxed text-white/80 max-w-2xl text-pretty";
@@ -77,8 +77,6 @@ export function PageHero({
                 </>
             )}
 
-            <Spotlight className="-top-24 left-1/3" />
-
             <div className="container-nds relative z-10 w-full">
                 {/* 1. Breadcrumb navigation when present */}
                 {hasBreadcrumb && (
@@ -123,7 +121,7 @@ export function PageHero({
 
                 {/* 2. Category badge when present */}
                 {category && (
-                    <p data-hero="category" className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-electric-light">
+                    <p data-hero="category" className="mb-3 text-sm font-medium text-electric-light">
                         {category}
                     </p>
                 )}
@@ -142,7 +140,7 @@ export function PageHero({
                                 {description}
                             </p>
                         )}
-                        {actions && <div data-hero="actions" className="mt-6 flex flex-wrap justify-center gap-3.5 opacity-0">{actions}</div>}
+                        {actions && <div data-hero="actions" className="mt-6 flex flex-wrap justify-center gap-3 opacity-0">{actions}</div>}
                         {metadata && <div data-hero="meta" className="mt-6 flex flex-wrap justify-center gap-5 text-xs sm:text-sm text-white/85 opacity-0">{metadata}</div>}
                     </div>
                 ) : variant === "left" ? (
@@ -158,7 +156,7 @@ export function PageHero({
                                 {description}
                             </p>
                         )}
-                        {actions && <div data-hero="actions" className="mt-6 flex flex-wrap gap-3.5 opacity-0">{actions}</div>}
+                        {actions && <div data-hero="actions" className="mt-6 flex flex-wrap gap-3 opacity-0">{actions}</div>}
                         {metadata && <div data-hero="meta" className="mt-6 flex flex-wrap items-center gap-5 text-xs sm:text-sm text-white/85 opacity-0">{metadata}</div>}
                     </div>
                 ) : (
@@ -168,7 +166,7 @@ export function PageHero({
                             <h1 data-hero="title" className={`${pageHeroTitleClass} opacity-0`}>
                                 {title}
                             </h1>
-                            {actions && <div data-hero="actions" className="mt-6 flex flex-wrap gap-3.5 opacity-0">{actions}</div>}
+                            {actions && <div data-hero="actions" className="mt-6 flex flex-wrap gap-3 opacity-0">{actions}</div>}
                         </div>
                         {description && (
                             <div className="lg:col-span-5 xl:col-span-4">

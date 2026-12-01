@@ -158,7 +158,7 @@ class CustomerManagementController extends Controller
             ->with('category')
             ->orderBy('sort_order')
             ->orderBy('title')
-            ->get(['id', 'title', 'service_category_id', 'discount_type', 'original_price', 'discount_percentage', 'discount_amount', 'final_price', 'is_active', 'start_date', 'end_date']);
+            ->get(['id', 'title', 'promo_category_id', 'discount_type', 'original_price', 'discount_percentage', 'discount_amount', 'final_price', 'is_active', 'start_date', 'end_date']);
 
         return Inertia::render('Admin/Customers/Create', [
             'promos' => $promos,

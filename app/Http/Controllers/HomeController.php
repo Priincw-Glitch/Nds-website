@@ -20,7 +20,7 @@ class HomeController extends Controller
             'services' => Service::published()->fixed()
                 ->orderBy('sort_order')
                 ->get(['id', 'name', 'slug', 'icon', 'image', 'short_description', 'layout_size']),
-            'promos' => Promo::active()->with('category')->showOnHome()->orderByDesc('is_featured')->orderBy('sort_order', 'asc')->orderByDesc('start_date')->limit(3)->get(['id', 'title', 'slug', 'description', 'image', 'promo_category_id', 'service_category_id', 'discount_type', 'original_price', 'discount_percentage', 'discount_amount', 'final_price', 'start_date', 'end_date', 'cta_text', 'cta_url', 'is_featured', 'show_on_home', 'sort_order']),
+            'promos' => Promo::active()->with('category')->showOnHome()->orderByDesc('is_featured')->orderBy('sort_order', 'asc')->orderByDesc('start_date')->limit(3)->get(['id', 'title', 'slug', 'description', 'image', 'promo_category_id', 'discount_type', 'original_price', 'discount_percentage', 'discount_amount', 'final_price', 'start_date', 'end_date', 'cta_text', 'cta_url', 'is_featured', 'show_on_home', 'sort_order']),
             'articles' => Article::published()->with('category')->orderByDesc('published_at')->limit(3)->get(),
             // Portofolio hanya tayang di beranda (tanpa halaman publik sendiri);
             // admin mengatur urutan & status publish dari Admin Panel.

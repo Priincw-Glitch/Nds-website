@@ -1,8 +1,9 @@
 import { Head, Link, useForm } from "@inertiajs/react";
 import { route } from "ziggy-js";
 import { ArrowLeft, Save, ExternalLink, Trash2, Upload } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import AdminLayout from "@/Layouts/AdminLayout";
+import { useImageCrop } from "@/hooks/useImageCrop";
 import { storageUrl } from "@/utils/assets";
 import type { ServiceItem } from "@/types";
 
@@ -10,15 +11,7 @@ interface Props {
     service: ServiceItem;
 }
 
-const MAX_IMAGE_SIZE = 2048 * 1024;
-const MAX_HERO_BG_SIZE = 4096 * 1024;
-const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
-
 export default function ServiceForm({ service }: Props) {
-    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-    const [fileError, setFileError] = useState<string | null>(null);
-    const [heroPreviewUrl, setHeroPreviewUrl] = useState<string | null>(null);
-    const [heroFileError, setHeroFileError] = useState<string | null>(null);
     const [heroBgFailed, setHeroBgFailed] = useState(false);
     const [removeHeroBackground, setRemoveHeroBackground] = useState(false);
 
@@ -32,58 +25,50 @@ export default function ServiceForm({ service }: Props) {
         remove_hero_background: "0",
     });
 
+    const imageCrop = useImageCrop({
+        aspect: 16 / 10,
+        maxDimension: 1600,
+        maxBytes: 2 * 1024 * 1024,
+        title: "Atur Thumbnail Layanan",
+        description:
+            "Thumbnail layanan tampil dengan rasio 16:10 di kartu layanan dan galeri beranda. Atur sendiri area, ukuran, dan posisi potongan foto.",
+        onApply: (file) => setData("image", file),
+    });
+
+    const heroCrop = useImageCrop({
+        aspect: 16 / 9,
+        maxDimension: 1920,
+        maxBytes: 4 * 1024 * 1024,
+        title: "Atur Background Hero Layanan",
+        description:
+            "Background hero tampil selebar layar dengan rasio 16:9. Atur sendiri area, ukuran, dan posisi potongan gambar.",
+        onApply: (file) => {
+            setHeroBgFailed(false);
+            setRemoveHeroBackground(false);
+            setData("hero_background_image", file);
+            setData("remove_hero_background", "0");
+        },
+    });
+
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
-        if (file.size > MAX_IMAGE_SIZE) {
-            setFileError("Ukuran gambar maksimal 2MB.");
-            e.target.value = "";
-            return;
-        }
-        if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-            setFileError("Format gambar harus JPG, PNG, atau WebP.");
-            e.target.value = "";
-            return;
-        }
-
-        setFileError(null);
-        setData("image", file);
-        setPreviewUrl(URL.createObjectURL(file));
+        imageCrop.select(e.target.files?.[0]);
+        e.target.value = "";
     };
 
     const handleHeroBgChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
-        if (file.size > MAX_HERO_BG_SIZE) {
-            setHeroFileError("Ukuran background maksimal 4MB.");
-            e.target.value = "";
-            return;
-        }
-        if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-            setHeroFileError("Format background harus JPG, JPEG, PNG, atau WebP.");
-            e.target.value = "";
-            return;
-        }
-
-        setHeroFileError(null);
-        setHeroBgFailed(false);
-        setRemoveHeroBackground(false);
-        setData("hero_background_image", file);
-        setData("remove_hero_background", "0");
-        setHeroPreviewUrl(URL.createObjectURL(file));
+        heroCrop.select(e.target.files?.[0]);
+        e.target.value = "";
     };
 
     const handleHeroBgRemove = () => {
         if (!window.confirm("Hapus background hero layanan ini? Halaman detail akan memakai warna navy polos.")) {
             return;
         }
+        heroCrop.reset();
         setRemoveHeroBackground(true);
         setHeroBgFailed(false);
         setData("hero_background_image", null);
         setData("remove_hero_background", "1");
-        setHeroPreviewUrl(null);
     };
 
     const submit = (e: React.FormEvent) => {
@@ -92,17 +77,12 @@ export default function ServiceForm({ service }: Props) {
         post(route("admin.services.update", service.id), { forceFormData: true });
     };
 
-    useEffect(() => {
-        return () => {
-            if (previewUrl) URL.revokeObjectURL(previewUrl);
-            if (heroPreviewUrl) URL.revokeObjectURL(heroPreviewUrl);
-        };
-    }, [previewUrl, heroPreviewUrl]);
-
     const currentImage = service.image ? storageUrl(service.image) : null;
-    const shownImage = previewUrl || currentImage;
+    const shownImage = imageCrop.previewUrl ?? currentImage;
     const currentHeroBg = service.hero_background_image ? storageUrl(service.hero_background_image) : null;
-    const shownHeroBg = heroBgFailed ? null : heroPreviewUrl || (removeHeroBackground ? null : currentHeroBg);
+    const shownHeroBg = heroBgFailed
+        ? null
+        : heroCrop.previewUrl ?? (removeHeroBackground ? null : currentHeroBg);
     const heroBgMissingText = heroBgFailed
         ? "Background tersimpan tidak dapat dimuat. Unggah ulang untuk menggantinya."
         : "Belum ada background. Hero halaman layanan akan menggunakan warna navy polos.";
@@ -189,11 +169,25 @@ export default function ServiceForm({ service }: Props) {
                                 Thumbnail
                             </label>
                             {shownImage && (
-                                <img
-                                    src={shownImage}
-                                    alt={previewUrl ? "Pratinjau gambar baru" : `Thumbnail ${service.name}`}
-                                    className="mb-3 h-28 w-full max-w-xs rounded-xl border border-border-soft object-cover"
-                                />
+                                <div className="mb-3">
+                                    <img
+                                        src={shownImage}
+                                        alt={imageCrop.previewUrl ? "Pratinjau gambar baru" : `Thumbnail ${service.name}`}
+                                        className="h-28 w-full max-w-xs rounded-xl border border-border-soft object-cover"
+                                    />
+                                    {imageCrop.previewUrl && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                imageCrop.reset();
+                                                setData("image", null);
+                                            }}
+                                            className="mt-1 text-xs font-semibold text-tech-blue hover:underline"
+                                        >
+                                            Batalkan gambar baru
+                                        </button>
+                                    )}
+                                </div>
                             )}
                             <input
                                 id="service-image"
@@ -207,9 +201,10 @@ export default function ServiceForm({ service }: Props) {
                                 JPG, PNG, atau WebP, maksimal 2MB.
                                 {currentImage ? " Unggah gambar baru untuk menggantinya." : ""}
                             </p>
-                            {(fileError || errors.image) && (
-                                <p className="form-error">{fileError || errors.image}</p>
+                            {(imageCrop.error || errors.image) && (
+                                <p className="form-error">{imageCrop.error || errors.image}</p>
                             )}
+                            {imageCrop.dialog}
                         </div>
 
                         <div>
@@ -265,7 +260,7 @@ export default function ServiceForm({ service }: Props) {
                             {shownHeroBg ? (
                                 <img
                                     src={shownHeroBg}
-                                    alt={heroPreviewUrl ? "Pratinjau background baru" : `Background hero ${service.name}`}
+                                    alt={heroCrop.previewUrl ? "Pratinjau background baru" : `Background hero ${service.name}`}
                                     className="h-full w-full object-cover"
                                     onError={() => setHeroBgFailed(true)}
                                 />
@@ -296,7 +291,7 @@ export default function ServiceForm({ service }: Props) {
                                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>{shownHeroBg ? "Ganti Background" : "Unggah Background"}</span>
                             </label>
-                            {(currentHeroBg || heroPreviewUrl) && !removeHeroBackground && (
+                            {(currentHeroBg || heroCrop.previewUrl) && !removeHeroBackground && (
                                 <button
                                     type="button"
                                     onClick={handleHeroBgRemove}
@@ -306,6 +301,18 @@ export default function ServiceForm({ service }: Props) {
                                     <span>Hapus Background</span>
                                 </button>
                             )}
+                            {heroCrop.previewUrl && !removeHeroBackground && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        heroCrop.reset();
+                                        setData("hero_background_image", null);
+                                    }}
+                                    className="text-xs font-semibold text-tech-blue hover:underline"
+                                >
+                                    Batalkan background baru
+                                </button>
+                            )}
                         </div>
 
                         <p className="form-hint mt-3">
@@ -313,9 +320,10 @@ export default function ServiceForm({ service }: Props) {
                             <span className="font-semibold text-navy"> 4 MB</span>. Rekomendasi resolusi:
                             <span className="font-semibold text-navy"> 1920 × 1080 px</span>.
                         </p>
-                        {(heroFileError || errors.hero_background_image) && (
-                            <p className="form-error">{heroFileError || errors.hero_background_image}</p>
+                        {(heroCrop.error || errors.hero_background_image) && (
+                            <p className="form-error">{heroCrop.error || errors.hero_background_image}</p>
                         )}
+                        {heroCrop.dialog}
                         {removeHeroBackground && (
                             <p className="form-hint text-crimson-dark">
                                 Background akan dihapus saat perubahan disimpan.

@@ -93,7 +93,7 @@ export default function ProjectsIndex({ projects, filters }: Props) {
                                 <tr key={p.id}>
                                     <td>
                                         <div className="flex items-center gap-3">
-                                            <div className="flex h-11 w-14 shrink-0 items-center justify-center rounded-lg bg-light-gray border border-border-soft overflow-hidden">
+                                            <div className="flex aspect-[16/10] w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border-soft bg-light-gray">
                                                 {p.thumbnail ? (
                                                     <img
                                                         src={storageUrl(p.thumbnail)}

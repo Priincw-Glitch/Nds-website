@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Promo;
-use App\Models\ServiceCategory;
+use App\Models\PromoCategory;
 use Database\Seeders\PromoTestDataSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -40,11 +40,11 @@ class PromoTestData extends Command
 
         $this->table(
             ['Kategori', 'Jumlah promo'],
-            ServiceCategory::whereIn('slug', PromoTestDataSeeder::CATEGORY_SLUGS)
+            PromoCategory::whereIn('slug', PromoTestDataSeeder::CATEGORY_SLUGS)
                 ->orderBy('sort_order')
                 ->withCount('promos')
                 ->get()
-                ->map(fn (ServiceCategory $category) => [$category->name, $category->promos_count])
+                ->map(fn (PromoCategory $category) => [$category->name, $category->promos_count])
                 ->all(),
         );
 
@@ -57,7 +57,7 @@ class PromoTestData extends Command
     {
         $promos = Promo::where('slug', 'like', PromoTestDataSeeder::PROMO_SLUG_PREFIX.'%')->delete();
 
-        $categories = ServiceCategory::whereIn('slug', PromoTestDataSeeder::CATEGORY_SLUGS)->delete();
+        $categories = PromoCategory::whereIn('slug', PromoTestDataSeeder::CATEGORY_SLUGS)->delete();
 
         Storage::disk('public')->deleteDirectory(PromoTestDataSeeder::ASSET_DIRECTORY);
 

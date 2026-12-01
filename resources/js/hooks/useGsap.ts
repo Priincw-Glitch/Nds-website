@@ -68,24 +68,6 @@ export function useHeroAnimation() {
             if (document.querySelector("[data-hero='tagline']")) {
                 tl.fromTo("[data-hero='tagline']", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.7 }, tl.duration() > 0 ? "-=1.0" : undefined);
             }
-
-            const bg = document.querySelector<HTMLElement>("[data-hero='bg']");
-            if (bg && bg.parentElement) {
-                gsap.fromTo(
-                    bg,
-                    { yPercent: -3 },
-                    {
-                        yPercent: 3,
-                        ease: "none",
-                        scrollTrigger: {
-                            trigger: bg.parentElement,
-                            start: "top top",
-                            end: "bottom top",
-                            scrub: 0.8,
-                        },
-                    }
-                );
-            }
         });
 
         return () => ctx.revert();

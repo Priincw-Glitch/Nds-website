@@ -54,18 +54,22 @@ class PageAdminController extends Controller
         $page->content = HtmlSanitizer::clean($data['content'] ?? null);
         $page->is_published = $request->boolean('is_published');
 
-        if ($request->hasFile('image')) {
-            if ($page->image) {
-                Storage::disk('public')->delete($page->image);
-            }
+        // Simpan berkas baru lebih dulu, lalu hapus yang lama setelah baris DB
+        // tersimpan. Bila penyimpanan gagal, gambar lama tetap utuh.
+        $oldImage = $request->hasFile('image') ? $page->image : null;
 
+        if ($request->hasFile('image')) {
             $page->image = $request->file('image')->store('pages', 'public');
         } elseif ($request->boolean('remove_image') && $page->image) {
-            Storage::disk('public')->delete($page->image);
+            $oldImage = $page->image;
             $page->image = null;
         }
 
         $page->save();
+
+        if ($oldImage && $oldImage !== $page->image) {
+            Storage::disk('public')->delete($oldImage);
+        }
 
         return redirect()
             ->route('admin.pages.edit', $page)

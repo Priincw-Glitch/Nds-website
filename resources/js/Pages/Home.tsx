@@ -31,6 +31,7 @@ function Home({ services, promos, articles, projects = [], coverageServices = []
     const heroTitle = settings?.hero_title || "Teknologi Andal";
     const heroSubtitle = settings?.hero_subtitle || "untuk Bisnis yang Bertumbuh.";
     const heroHeadline = [heroTitle, heroSubtitle].filter(Boolean).join(" ");
+    const heroDescription = settings?.hero_description?.trim() || "";
     const heroCtaText = settings?.hero_cta_text || "Konsultasi Sekarang";
     const heroCtaUrl = settings?.hero_cta_url || route("contact");
     const heroSecondaryCtaText = settings?.hero_secondary_cta_text || "Lihat Layanan";
@@ -55,22 +56,29 @@ function Home({ services, promos, articles, projects = [], coverageServices = []
                 kampanye. Headline dan dua aksi tetap menjadi satu fokus. */}
             <section className="relative flex min-h-[100svh] items-center overflow-hidden bg-navy">
                 <img
-                    data-hero="bg"
                     src={heroBg}
                     alt=""
                     aria-hidden="true"
-                    className="absolute inset-0 h-full w-full object-cover object-center"
+                    className="absolute inset-0 h-full w-full object-cover object-center grayscale contrast-[1.06]"
                 />
-                {/* Scrim navy: teks di kiri tetap terbaca, detail ruang server
-                    di kanan tetap terlihat pada layar lebar. */}
-                <div className="absolute inset-0 bg-navy/75 lg:bg-gradient-to-r lg:from-navy/95 lg:via-navy/80 lg:to-navy/45" />
-                <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-deep-navy/80 to-transparent" />
+                {/* Scrim navy: menetralkan lampu merah-biru foto stok dan
+                    menjaga teks kiri tetap terbaca. */}
+                <div className="absolute inset-0 bg-navy/75 lg:bg-gradient-to-r lg:from-navy/95 lg:via-navy/85 lg:to-navy/60" />
 
                 <div className="container-nds relative z-10 w-full pt-28 pb-24 sm:pt-32 lg:pt-36 lg:pb-32">
                     <div className="max-w-3xl">
                         <h1 data-hero="title" className="hero-title text-balance text-white opacity-0">
                             {heroHeadline}
                         </h1>
+
+                        {heroDescription && (
+                            <p
+                                data-hero="description"
+                                className="mt-6 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg"
+                            >
+                                {heroDescription}
+                            </p>
+                        )}
 
                         <div
                             data-hero="actions"

@@ -47,16 +47,6 @@ export default function FrontendLayout({ children }: { children: ReactNode }) {
     useLenis();
     useSettingsListener();
 
-    // Scrollbar halaman disembunyikan di situs publik: tepi kanan section
-    // gelap tampil bersih tanpa track terang. Class dilepas saat pindah ke
-    // panel admin/customer agar di sana scrollbar tetap terlihat.
-    useEffect(() => {
-        document.documentElement.classList.add("hide-page-scrollbar");
-        return () => {
-            document.documentElement.classList.remove("hide-page-scrollbar");
-        };
-    }, []);
-
     return (
         <ToastProvider>
             <div className="flex min-h-screen flex-col bg-white text-body-text antialiased selection:bg-navy selection:text-white">

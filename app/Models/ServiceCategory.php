@@ -16,9 +16,4 @@ class ServiceCategory extends Model
     {
         return $this->hasMany(Service::class);
     }
-
-    public function promos(): HasMany
-    {
-        return $this->hasMany(Promo::class, 'service_category_id');
-    }
 }

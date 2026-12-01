@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import { PromoCard, formatRupiah } from "@/Components/PromoCard";
+import { useImageCrop } from "@/hooks/useImageCrop";
 import { storageUrl } from "@/utils/assets";
 import type { PromoItem } from "@/types";
 
@@ -57,11 +58,24 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
         remove_image: false,
     });
 
-    const [imagePreviewUrl, setImagePreviewUrl] = useState<string | undefined>(
-        promo?.image ? storageUrl(promo.image) : undefined
-    );
+    const imageCrop = useImageCrop({
+        aspect: 16 / 10,
+        maxDimension: 1600,
+        maxBytes: 2 * 1024 * 1024,
+        title: "Atur Gambar Banner Promo",
+        description:
+            "Banner promo tampil dengan rasio 16:10. Atur sendiri area dan ukuran potongan agar teks dan harga di dalam poster tetap terbaca.",
+        onApply: (file) => {
+            setData("image", file);
+            setData("remove_image", false);
+        },
+    });
+
     const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
     const [showCancelModal, setShowCancelModal] = useState(false);
+
+    const currentImage = promo?.image ? storageUrl(promo.image) : undefined;
+    const shownImage = data.remove_image ? undefined : imageCrop.previewUrl ?? currentImage;
 
     const originalPriceNum = data.original_price ? parseFloat(data.original_price) : null;
     const discountPercentNum = data.discount_percentage ? parseFloat(data.discount_percentage) : null;
@@ -113,18 +127,14 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
     };
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0] || null;
-        setData("image", file);
-        setData("remove_image", false);
-        if (file) {
-            setImagePreviewUrl(URL.createObjectURL(file));
-        }
+        imageCrop.select(e.target.files?.[0]);
+        e.target.value = "";
     };
 
     const handleRemoveImage = () => {
+        imageCrop.reset();
         setData("image", null);
         setData("remove_image", true);
-        setImagePreviewUrl(undefined);
     };
 
     const handleCancel = (e: React.MouseEvent) => {
@@ -196,9 +206,8 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
         title: data.title || "Nama Promo",
         slug: data.slug || "nama-promo",
         description: data.description || "Deskripsi singkat promo.",
-        image: imagePreviewUrl,
+        image: shownImage,
         promo_category_id: data.promo_category_id ? Number(data.promo_category_id) : null,
-        service_category_id: promo?.service_category_id ?? null,
         category: categories.find((c) => String(c.id) === String(data.promo_category_id)) || null,
         discount_type: data.discount_type,
         original_price: originalPriceNum,
@@ -361,17 +370,18 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
                             <div className="sm:col-span-2">
                                 <label className="label text-xs">Gambar Banner (16:10)</label>
                                 <div className="mt-1 flex items-center gap-3">
-                                    {imagePreviewUrl ? (
+                                    {shownImage ? (
                                         <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-border-soft bg-navy">
                                             <img
-                                                src={imagePreviewUrl}
-                                                alt="Preview"
+                                                src={shownImage}
+                                                alt={imageCrop.previewUrl ? "Pratinjau banner promo baru" : "Banner promo aktif"}
                                                 className="h-full w-full object-cover"
                                             />
                                             <button
                                                 type="button"
                                                 onClick={handleRemoveImage}
                                                 className="absolute right-1 top-1 rounded-full bg-white/15 p-0.5 text-white border border-white/50 backdrop-blur-sm hover:bg-white/30 hover:border-white"
+                                                aria-label="Hapus gambar banner"
                                             >
                                                 <X className="h-3 w-3" />
                                             </button>
@@ -388,9 +398,17 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
                                             onChange={handleImageChange}
                                             className="input text-xs file:mr-2 file:rounded file:border-0 file:bg-navy file:px-2.5 file:py-1 file:text-xs file:text-white cursor-pointer"
                                         />
-                                        <span className="text-[11px] text-body-text">Maksimal 2MB (JPG, PNG, WEBP).</span>
+                                        <span className="text-[11px] text-body-text">
+                                            Maksimal 2MB (JPG, PNG, WEBP). Anda dapat memotong gambar sebelum diunggah.
+                                        </span>
                                     </div>
                                 </div>
+                                {imageCrop.error && <p className="form-error">{imageCrop.error}</p>}
+                                {errors.image && <p className="form-error">{errors.image}</p>}
+                                {data.remove_image && (
+                                    <p className="form-hint text-crimson-dark">Banner akan dihapus saat perubahan disimpan.</p>
+                                )}
+                                {imageCrop.dialog}
                             </div>
                         </div>
                     </div>

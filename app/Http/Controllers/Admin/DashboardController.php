@@ -24,7 +24,7 @@ class DashboardController extends Controller
             'promos' => Promo::count(),
             'promos_active' => Promo::active()->count(),
             'articles' => Article::count(),
-            'articles_published' => Article::where('is_published', true)->count(),
+            'articles_published' => Article::published()->count(),
             'coverages' => ServiceCoverage::count(),
             'coverages_available' => ServiceCoverage::where('status', 'available')->count(),
             'unread_messages' => ContactMessage::where('status', 'unread')->count(),

@@ -16,7 +16,6 @@ class Promo extends Model
         'description',
         'image',
         'promo_category_id',
-        'service_category_id',
         'discount_type',
         'original_price',
         'discount_percentage',
@@ -39,7 +38,6 @@ class Promo extends Model
         'show_on_home' => 'boolean',
         'is_featured' => 'boolean',
         'promo_category_id' => 'integer',
-        'service_category_id' => 'integer',
         'original_price' => 'float',
         'discount_percentage' => 'float',
         'discount_amount' => 'float',
@@ -59,11 +57,6 @@ class Promo extends Model
     public function promoCategory(): BelongsTo
     {
         return $this->belongsTo(PromoCategory::class, 'promo_category_id');
-    }
-
-    public function serviceCategory(): BelongsTo
-    {
-        return $this->belongsTo(ServiceCategory::class, 'service_category_id');
     }
 
     public function scopeActive($query)

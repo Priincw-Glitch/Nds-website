@@ -23,6 +23,7 @@ class StoreArticleRequest extends FormRequest
             'excerpt' => ['nullable', 'string', 'max:1000'],
             'content' => ['nullable', 'string'],
             'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_image' => ['nullable', 'boolean'],
             'author' => ['nullable', 'string', 'max:255'],
             'is_published' => ['nullable', 'boolean'],
             'published_at' => ['nullable', 'date'],
