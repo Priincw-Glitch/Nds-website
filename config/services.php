@@ -35,6 +35,15 @@ return [
         ],
     ],
 
+    // Dataset batas desa/kelurahan BIG (ArcGIS REST) untuk polygon peta
+    // Cek Jangkauan. Layanan publik tanpa kunci API.
+    'big' => [
+        'boundary_url' => env(
+            'BIG_BOUNDARY_URL',
+            'https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_DESAKEL_AR/MapServer/0/query'
+        ),
+    ],
+
     'reverb' => [
         'scheme' => env('REVERB_SCHEME', 'http'),
         'host' => env('REVERB_HOST', '127.0.0.1'),

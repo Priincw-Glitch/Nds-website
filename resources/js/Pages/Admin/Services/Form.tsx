@@ -116,8 +116,8 @@ export default function ServiceForm({ service }: Props) {
                 <div className="rounded-2xl border border-border-soft bg-white p-6 shadow-subtle">
                     <h1 className="text-lg font-bold text-navy">Informasi Layanan</h1>
                     <p className="mt-1 text-xs leading-relaxed text-body-text">
-                        Isi data dasar layanan. Isi halaman detail (hero, fitur, alur kerja, FAQ) dikelola
-                        developer dan tidak berubah dari form ini.
+                        Halaman detail (hero, fitur, alur kerja, FAQ) dikelola developer dan tidak
+                        berubah dari form ini.
                     </p>
 
                     <div className="mt-6 grid gap-5 sm:grid-cols-2">
@@ -134,12 +134,10 @@ export default function ServiceForm({ service }: Props) {
                                 aria-invalid={!!errors.name}
                                 aria-describedby={errors.name ? "service-name-error" : undefined}
                             />
-                            {errors.name ? (
+                            {errors.name && (
                                 <p id="service-name-error" className="form-error">
                                     {errors.name}
                                 </p>
-                            ) : (
-                                <p className="form-hint">Alamat halaman: /services/{service.slug}</p>
                             )}
                         </div>
 
@@ -220,11 +218,7 @@ export default function ServiceForm({ service }: Props) {
                                 className="input"
                                 aria-invalid={!!errors.sort_order}
                             />
-                            {errors.sort_order ? (
-                                <p className="form-error">{errors.sort_order}</p>
-                            ) : (
-                                <p className="form-hint">Angka kecil tampil lebih dulu.</p>
-                            )}
+                            {errors.sort_order && <p className="form-error">{errors.sort_order}</p>}
                         </div>
 
                         <div>
@@ -251,8 +245,7 @@ export default function ServiceForm({ service }: Props) {
                 <div className="rounded-2xl border border-border-soft bg-white p-6 shadow-subtle">
                     <h2 className="text-lg font-bold text-navy">Background Hero</h2>
                     <p className="mt-1 text-xs leading-relaxed text-body-text">
-                        Latar belakang hero halaman detail layanan ini. Berbeda dari thumbnail layanan
-                        dan gambar pada section konten — perubahan di sini tidak menyentuh keduanya.
+                        Latar belakang hero halaman detail layanan ini, terpisah dari thumbnail.
                     </p>
 
                     <div className="mt-6">

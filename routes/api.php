@@ -4,7 +4,6 @@ use App\Http\Controllers\Api\Admin\ArticleCategoryController;
 use App\Http\Controllers\Api\Admin\ArticleController;
 use App\Http\Controllers\Api\Admin\ConsultationController as AdminConsultationController;
 use App\Http\Controllers\Api\Admin\CoverageController;
-use App\Http\Controllers\Api\Admin\CustomerController;
 use App\Http\Controllers\Api\Admin\CustomerServiceController;
 use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Api\Admin\MessageController;
@@ -107,19 +106,6 @@ Route::prefix('admin')
         Route::put('consultations/{ticket}/priority', [AdminConsultationController::class, 'updatePriority']);
         Route::put('consultations/{ticket}/assign', [AdminConsultationController::class, 'assign']);
 
-        // Pelanggan + pendaftaran
-        Route::get('customers', [CustomerController::class, 'index']);
-        Route::post('customers', [CustomerController::class, 'store']);
-        Route::get('customers/{customer}', [CustomerController::class, 'show']);
-        Route::put('customers/{customer}', [CustomerController::class, 'update']);
-        Route::delete('customers/{customer}', [CustomerController::class, 'destroy']);
-        Route::post('customers/{customer}/password-link', [CustomerController::class, 'sendPasswordLink']);
-        Route::post('customers/{customer}/reset-password', [CustomerController::class, 'resetPassword']);
-        Route::get('customers/{customer}/sessions', [CustomerController::class, 'sessions']);
-        Route::delete('customers/{customer}/sessions/{session}', [CustomerController::class, 'destroySession']);
-        Route::get('registrations', [CustomerController::class, 'registrations']);
-        Route::post('registrations/{registration}/approve', [CustomerController::class, 'approveRegistration']);
-        Route::post('registrations/{registration}/reject', [CustomerController::class, 'rejectRegistration']);
 
         // Layanan pelanggan (langganan)
         Route::get('customer-services', [CustomerServiceController::class, 'index']);

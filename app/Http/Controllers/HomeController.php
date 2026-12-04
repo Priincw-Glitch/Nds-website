@@ -16,34 +16,37 @@ class HomeController extends Controller
 {
     public function index(): Response
     {
-        $data = Cache::remember('home_data', 300, fn () => [
-            'services' => Service::published()->fixed()
-                ->orderBy('sort_order')
-                ->get(['id', 'name', 'slug', 'icon', 'image', 'short_description', 'layout_size']),
-            'promos' => Promo::active()->with('category')->showOnHome()->orderByDesc('is_featured')->orderBy('sort_order', 'asc')->orderByDesc('start_date')->limit(3)->get(['id', 'title', 'slug', 'description', 'image', 'promo_category_id', 'discount_type', 'original_price', 'discount_percentage', 'discount_amount', 'final_price', 'start_date', 'end_date', 'cta_text', 'cta_url', 'is_featured', 'show_on_home', 'sort_order']),
-            'articles' => Article::published()->with('category')->orderByDesc('published_at')->limit(3)->get(),
-            // Portofolio hanya tayang di beranda (tanpa halaman publik sendiri);
-            // admin mengatur urutan & status publish dari Admin Panel.
-            // Tanpa batas jumlah: marquee menghitung sendiri salinan yang perlu
-            // digambar, jadi seluruh proyek tayang bisa ikut berputar. `id` menjadi
-            // penentu urutan saat beberapa proyek berbagi sort_order yang sama.
-            'projects' => Project::published()->orderBy('sort_order')->orderBy('id')
-                ->get(['id', 'title', 'slug', 'category', 'thumbnail', 'client', 'sort_order']),
-        ]);
+        $data = Cache::remember('home_data', 300, function () {
+            // Opsi "jenis layanan" pada Cek Jangkauan berasal dari data cakupan yang
+            // dikelola Admin, bukan daftar tetap di komponen. Tanpa data cakupan,
+            // pakai nama layanan yang tayang agar pilihan tetap relevan.
+            $coverageServices = ServiceCoverage::active()
+                ->whereNotNull('service_name')
+                ->where('service_name', '!=', '')
+                ->distinct()
+                ->orderBy('service_name')
+                ->pluck('service_name');
 
-        // Opsi "jenis layanan" pada Cek Jangkauan berasal dari data cakupan yang
-        // dikelola Admin, bukan daftar tetap di komponen. Tanpa data cakupan,
-        // pakai nama layanan yang tayang agar pilihan tetap relevan.
-        $coverageServices = ServiceCoverage::active()
-            ->whereNotNull('service_name')
-            ->where('service_name', '!=', '')
-            ->distinct()
-            ->orderBy('service_name')
-            ->pluck('service_name');
+            if ($coverageServices->isEmpty()) {
+                $coverageServices = Service::published()->fixed()->orderBy('sort_order')->pluck('name');
+            }
 
-        if ($coverageServices->isEmpty()) {
-            $coverageServices = Service::published()->fixed()->orderBy('sort_order')->pluck('name');
-        }
+            return [
+                'services' => Service::published()->fixed()
+                    ->orderBy('sort_order')
+                    ->get(['id', 'name', 'slug', 'icon', 'image', 'short_description', 'layout_size']),
+                'promos' => Promo::active()->with('category')->showOnHome()->orderByDesc('is_featured')->orderBy('sort_order', 'asc')->orderByDesc('start_date')->limit(3)->get(['id', 'title', 'slug', 'description', 'image', 'promo_category_id', 'discount_type', 'original_price', 'discount_percentage', 'discount_amount', 'final_price', 'start_date', 'end_date', 'cta_text', 'cta_url', 'is_featured', 'show_on_home', 'sort_order']),
+                'articles' => Article::published()->with('category')->orderByDesc('published_at')->limit(3)->get(),
+                // Portofolio hanya tayang di beranda (tanpa halaman publik sendiri);
+                // admin mengatur urutan & status publish dari Admin Panel.
+                // Tanpa batas jumlah: marquee menghitung sendiri salinan yang perlu
+                // digambar, jadi seluruh proyek tayang bisa ikut berputar. `id` menjadi
+                // penentu urutan saat beberapa proyek berbagi sort_order yang sama.
+                'projects' => Project::published()->orderBy('sort_order')->orderBy('id')
+                    ->get(['id', 'title', 'slug', 'category', 'thumbnail', 'client', 'sort_order']),
+                'coverageServices' => $coverageServices->values()->all(),
+            ];
+        });
 
         $settings = $this->settings();
 
@@ -52,7 +55,7 @@ class HomeController extends Controller
             'promos' => $data['promos'],
             'articles' => $data['articles'],
             'projects' => $data['projects'],
-            'coverageServices' => $coverageServices->values(),
+            'coverageServices' => $data['coverageServices'],
             'settings' => $settings,
         ]);
     }

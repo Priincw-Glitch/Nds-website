@@ -141,11 +141,11 @@ export default function PageEdit({ page }: { page: PageContent }) {
                         value={data.content}
                         onChange={(html) => setData("content", html)}
                     />
-                    <p className="mt-2 text-[11px] leading-relaxed text-body-text">
-                        Tulis langsung dengan tombol di atas: paragraf, sub-judul, daftar, dan garis
-                        pemisah. Pada halaman Kebijakan Privasi, setiap garis pemisah memisahkan isi
-                        menjadi panel tersendiri di website.
-                    </p>
+                    {page.slug === "privacy" && (
+                        <p className="mt-2 text-[11px] leading-relaxed text-body-text">
+                            Setiap garis pemisah memisahkan isi menjadi panel tersendiri di website.
+                        </p>
+                    )}
                     {errors.content && <p className="form-error">{errors.content}</p>}
 
                     <div className="mt-6 grid gap-5 border-t border-border-soft pt-5 sm:grid-cols-2">
@@ -163,9 +163,7 @@ export default function PageEdit({ page }: { page: PageContent }) {
                                 className="input text-xs"
                             />
                             <p className="form-hint">
-                                {isAboutPage
-                                    ? "Tampil di section \u201cSiapa kami\u201d, terpisah dari gambar layanan. Maksimal 4MB; pilih Pangkas atau Gunakan Gambar Asli."
-                                    : "Rasio 16:9, maksimal 4MB. Anda dapat memotong gambar sebelum diunggah."}
+                                {isAboutPage ? "Rasio 4:5, maksimal 4MB." : "Rasio 16:9, maksimal 4MB."}
                             </p>
 
                             {(shownImage || currentImage) && (

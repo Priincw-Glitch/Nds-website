@@ -57,12 +57,10 @@ export function CustomerServiceFields({
                         <div>
                             <label className="label">Pelanggan</label>
                             <input value={identityInfo?.customer ?? ''} className="input bg-light-gray/60" disabled />
-                            <p className="form-hint">Pelanggan tidak diubah dari halaman edit.</p>
                         </div>
                         <div>
                             <label className="label">Layanan Katalog</label>
                             <input value={identityInfo?.service ?? ''} className="input bg-light-gray/60" disabled />
-                            <p className="form-hint">Layanan katalog tidak diubah dari halaman edit.</p>
                         </div>
                     </>
                 ) : (

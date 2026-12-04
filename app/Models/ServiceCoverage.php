@@ -5,10 +5,26 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ServiceCoverage extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saved(function (self $coverage): void {
+            VillageHamlet::flushCacheForVillage($coverage->village_code);
+            $originalCode = $coverage->getOriginal('village_code');
+            if ($originalCode && $originalCode !== $coverage->village_code) {
+                VillageHamlet::flushCacheForVillage($originalCode);
+            }
+        });
+
+        static::deleted(function (self $coverage): void {
+            VillageHamlet::flushCacheForVillage($coverage->village_code);
+        });
+    }
 
     protected $fillable = [
         'area_name',
@@ -38,6 +54,11 @@ class ServiceCoverage extends Model
     public function village(): BelongsTo
     {
         return $this->belongsTo(IndonesiaVillage::class, 'village_code', 'code');
+    }
+
+    public function hamlets(): HasMany
+    {
+        return $this->hasMany(VillageHamlet::class, 'service_coverage_id');
     }
 
     public function scopeActive($query)

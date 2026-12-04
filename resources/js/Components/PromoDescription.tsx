@@ -12,6 +12,25 @@ type DescriptionBlock =
 // poin. Tanda "*", "•", dan "·" boleh langsung menempel pada teks.
 const BULLET_PATTERN = /^(?:[-–—]\s+|\*\s*|•\s*|·\s*)(.+)$/;
 
+// Dipakai form Admin untuk memuat kembali poin yang sudah tersimpan. Baris
+// biasa ikut menjadi satu poin agar deskripsi lama tidak hilang saat diedit.
+export function parsePromoDescriptionPoints(text?: string | null): string[] {
+    if (!text) return [];
+
+    const points: string[] = [];
+
+    for (const rawLine of text.replace(/\r\n?/g, "\n").split("\n")) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        const bullet = line.match(BULLET_PATTERN);
+        const item = (bullet ? bullet[1] : line).trim();
+        if (item) points.push(item);
+    }
+
+    return points;
+}
+
 export function parsePromoDescription(text: string): DescriptionBlock[] {
     const blocks: DescriptionBlock[] = [];
     let paragraph: string[] = [];

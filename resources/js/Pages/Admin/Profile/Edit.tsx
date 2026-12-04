@@ -80,13 +80,10 @@ export default function ProfileEdit({ user }: Props) {
 
                 {/* Pembaruan Kata Sandi */}
                 <div className="rounded-2xl border border-border-soft bg-white p-6 shadow-subtle">
-                    <div className="flex items-center gap-2 border-b border-border-soft pb-4 mb-2">
+                    <div className="flex items-center gap-2 border-b border-border-soft pb-4 mb-5">
                         <Lock className="h-4 w-4 text-tech-blue" />
                         <h2 className="text-sm font-bold text-navy">Ganti Kata Sandi</h2>
                     </div>
-                    <p className="text-xs text-body-text mb-5">
-                        Kosongkan bagian ini jika Anda tidak ingin mengubah kata sandi akun saat ini.
-                    </p>
 
                     <div className="space-y-4">
                         <div>

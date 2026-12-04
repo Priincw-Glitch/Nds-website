@@ -10,6 +10,7 @@ import {
     DialogTitle,
 } from "@/Components/ui/dialog";
 import { Button } from "@/Components/ui/button";
+import { PromoDescription } from "@/Components/PromoDescription";
 import {
     formatDate,
     formatRupiah,
@@ -96,14 +97,20 @@ export function PromoDetailModal({ promo, onClose, related = [] }: PromoDetailMo
                         {shownPromo.title}
                     </DialogTitle>
 
-                    <DialogDescription
-                        className={
-                            shownPromo.description
-                                ? "mt-3 text-sm leading-relaxed text-body-text sm:text-[15px]"
-                                : "sr-only"
-                        }
-                    >
-                        {shownPromo.description || `Detail promo ${shownPromo.title}`}
+                    <DialogDescription asChild>
+                        <div
+                            className={
+                                shownPromo.description
+                                    ? "mt-3 text-sm leading-relaxed text-body-text sm:text-[15px]"
+                                    : "sr-only"
+                            }
+                        >
+                            {shownPromo.description ? (
+                                <PromoDescription text={shownPromo.description} />
+                            ) : (
+                                `Detail promo ${shownPromo.title}`
+                            )}
+                        </div>
                     </DialogDescription>
 
                     {pricing.hasPricing && (

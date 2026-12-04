@@ -162,8 +162,10 @@ export function PageHero({
                         {metadata && <div data-hero="meta" className="mt-6 flex flex-wrap items-center gap-5 text-xs sm:text-sm text-white/85 opacity-0">{metadata}</div>}
                     </div>
                 ) : (
-                    /* Default: "split" layout (About, Promo, Blog, Contact, Privacy) */
-                    <div className="grid items-end gap-6 lg:grid-cols-12 lg:gap-10">
+                    /* Default: "split" layout (About, Promo, Blog, Contact, Privacy).
+                       items-center keeps the vertical midpoint of the title and the
+                       description on the same line regardless of copy length. */
+                    <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-10">
                         <div className={description ? "lg:col-span-7 xl:col-span-8" : "lg:col-span-12 max-w-4xl"}>
                             <h1 data-hero="title" className={`${pageHeroTitleClass} opacity-0`}>
                                 {title}

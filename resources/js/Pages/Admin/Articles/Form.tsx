@@ -195,7 +195,7 @@ export default function ArticleForm({ article, categories }: Props) {
                                 }}
                                 className="input text-xs"
                             />
-                            <p className="form-hint">Rasio 16:10, maksimal 2MB. Anda dapat memotong gambar sebelum diunggah.</p>
+                            <p className="form-hint">Rasio 16:10, maksimal 2MB.</p>
 
                             {shownImage && (
                                 <div className="mt-3">

@@ -117,36 +117,6 @@ class PasswordPolicyTest extends TestCase
         $this->assertDatabaseCount('password_reset_tokens', 0);
     }
 
-    public function test_admin_reset_changes_password_without_consuming_self_change_quota_and_revokes_everything(): void
-    {
-        config(['session.driver' => 'database']);
-
-        $admin = $this->admin();
-        $lastSelfChange = now()->subDays(5)->startOfSecond();
-        $customer = $this->customer(['last_self_password_change_at' => $lastSelfChange]);
-        $customer->createToken('mobile');
-        $this->insertSession($customer, 'customer-session');
-
-        $response = $this->actingAs($admin)->post(route('admin.customers.reset-password', $customer), [
-            'password' => 'AdminSet123!',
-            'password_confirmation' => 'AdminSet123!',
-        ]);
-
-        $response->assertSessionHasNoErrors();
-        $customer->refresh();
-        $this->assertTrue(Hash::check('AdminSet123!', $customer->password));
-        $this->assertEquals($lastSelfChange->toDateTimeString(), $customer->last_self_password_change_at->toDateTimeString());
-        $this->assertEquals($admin->id, $customer->last_admin_password_reset_by);
-        $this->assertNotNull($customer->last_admin_password_reset_at);
-        $this->assertDatabaseCount('personal_access_tokens', 0);
-        $this->assertDatabaseMissing('sessions', ['id' => 'customer-session']);
-        $this->assertDatabaseHas('activity_logs', [
-            'action' => 'admin_password_reset',
-            'user_id' => $customer->id,
-            'actor_id' => $admin->id,
-        ]);
-    }
-
     public function test_api_password_change_enforces_cooldown_and_revokes_tokens_after_success(): void
     {
         $customer = $this->customer(['last_self_password_change_at' => now()->subDays(10)]);

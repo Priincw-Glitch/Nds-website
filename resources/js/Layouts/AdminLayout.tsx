@@ -20,7 +20,6 @@ import {
     CheckCircle2,
     AlertCircle,
     User,
-    Users,
     Wrench,
     ChevronRight,
     History,
@@ -122,7 +121,6 @@ export default function AdminLayout({ children, title }: { children: ReactNode; 
         {
             title: "Pelanggan & Portal",
             items: [
-                { label: "Data Pelanggan", href: route("admin.customers.index"), icon: Users },
                 { label: "Layanan Pelanggan", href: route("admin.customer-services.index"), icon: Wrench },
                 { label: "Riwayat Aktivitas", href: route("admin.activity-logs.index"), icon: History },
             ],

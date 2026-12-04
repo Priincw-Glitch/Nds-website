@@ -41,27 +41,6 @@ class CustomerActivityPanelTest extends TestCase
         ]);
     }
 
-    public function test_customer_detail_only_loads_the_latest_eight_activities(): void
-    {
-        $admin = $this->admin();
-        $customer = $this->customer();
-
-        for ($i = 0; $i < 12; $i++) {
-            ActivityLog::record('login_success', "Aktivitas {$i}", $customer, [], $admin);
-        }
-
-        $this->actingAs($admin)
-            ->get(route('admin.customers.show', $customer->id))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Admin/Customers/Show')
-                ->has('activityLogs', 8)
-                ->where('activityLogs.0.description', 'Aktivitas 11')
-                ->where('activityLogs.0.action_label', 'Login berhasil')
-                ->missing('customer.activity_logs')
-            );
-    }
-
     public function test_global_activity_page_can_show_every_activity_of_one_customer(): void
     {
         $admin = $this->admin();

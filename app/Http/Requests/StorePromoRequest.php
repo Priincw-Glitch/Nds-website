@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\PromoDescription;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Validator;
@@ -22,6 +23,8 @@ class StorePromoRequest extends FormRequest
             'slug' => ['required', 'string', 'max:255', 'unique:promos,slug,' . ($id ?? 'NULL')],
             'promo_category_id' => ['nullable', 'exists:promo_categories,id'],
             'description' => ['nullable', 'string'],
+            'description_points' => ['nullable', 'array', 'max:' . PromoDescription::MAX_POINTS],
+            'description_points.*' => ['nullable', 'string', 'max:' . PromoDescription::MAX_POINT_LENGTH],
             'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
 
             // Diskon & Penawaran
@@ -60,6 +63,7 @@ class StorePromoRequest extends FormRequest
             'discount_amount.min' => 'Potongan nominal tidak boleh bernilai negatif.',
             'final_price.min' => 'Harga promo tidak boleh bernilai negatif.',
             'end_date.after_or_equal' => 'Tanggal berakhir tidak boleh mendahului tanggal mulai.',
+            'description_points.*.max' => 'Setiap poin deskripsi maksimal 500 karakter.',
             'image.max' => 'Ukuran file gambar maksimal 2 MB.',
             'image.mimes' => 'Format gambar harus berupa JPG, JPEG, PNG, atau WEBP.',
             'cta_url.url' => 'Format URL CTA tidak valid (harus diawali http:// atau https://).',
@@ -68,6 +72,18 @@ class StorePromoRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        // Deskripsi berupa poin: poin kosong dibuang sebelum validasi sehingga
+        // tidak ada baris kosong yang ikut tersimpan ke database.
+        if ($this->has('description_points')) {
+            $points = $this->input('description_points');
+            $points = is_array($points) ? $points : [];
+
+            $this->merge([
+                'description_points' => PromoDescription::cleanPoints($points),
+                'description' => PromoDescription::toText($points),
+            ]);
+        }
+
         if ($this->filled('title') && !$this->filled('slug')) {
             $this->merge(['slug' => Str::slug($this->input('title'))]);
         }

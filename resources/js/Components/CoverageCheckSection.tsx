@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@inertiajs/react";
 import { route } from "ziggy-js";
@@ -6,37 +6,63 @@ import axios from "axios";
 import {
     MapPin,
     Search,
-    Clock,
+    ArrowRight,
     AlertCircle,
-    CheckCircle2,
     Wifi,
     Server,
     Video,
     Cpu,
     Loader2,
-    RefreshCw,
     Send,
     X,
-} from "lucide-react";import {
+    ChevronRight,
+} from "lucide-react";
+import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
 } from "@/Components/ui/select";
-import { Button } from "@/Components/ui/button";
+import { HamletCoverageMap } from "@/Components/HamletCoverageMap";
 import { waNumber } from "@/utils/waLink";
 import { appBase } from "@/utils/assets";
+import { geocodeVillage } from "@/utils/geocodeVillage";
+import {
+    fetchVillageBoundary,
+    type VillageBoundary,
+    type VillageBoundaryFailure,
+} from "@/utils/villageBoundary";
 import type { CompanySettings } from "@/types";
+import {
+    isValidCoordinatePair,
+    type CoverageTone,
+    type HamletItem,
+    type HamletSummary,
+    type PublicRegionData,
+    type RegionChild,
+    type RegionLevel,
+    type VillageMeta,
+} from "@/types/coverage";
 
 interface CoverageCheckSectionProps {
     settings?: CompanySettings;
     coverageServices?: string[];
 }
 
+interface MatchingVillageOption {
+    code: string;
+    name: string;
+    type?: string | null;
+    district?: string | null;
+    city?: string | null;
+    province?: string | null;
+    hamlet_summary?: HamletSummary | null;
+}
+
 interface CoverageResult {
     found: boolean;
-    status: "available" | "development" | "unavailable" | "unverified";
+    status: "available" | "development" | "unavailable" | "unverified" | "ambiguous";
     status_label?: string;
     title: string;
     area_name?: string;
@@ -51,21 +77,24 @@ interface CoverageResult {
     message: string;
     is_verified: boolean;
     location?: string;
+    village?: VillageMeta | null;
+    hamlet_summary?: HamletSummary | null;
+    hamlets?: HamletItem[];
+    matching_villages?: MatchingVillageOption[];
 }
 
-// Satu baris saran lokasi dari /coverage/suggestions. `covered` berisi status
-// cakupan terverifikasi bila lokasi ada di data Cakupan Wilayah Admin.
 interface LocationSuggestion {
     label: string;
     code?: string | null;
+    level?: "province" | "regency" | "district" | "village" | "hamlet" | null;
+    hamlet_id?: number | null;
     city?: string | null;
     district?: string | null;
     province?: string | null;
     covered?: "available" | "development" | "unavailable" | null;
+    hamlet_summary?: HamletSummary | null;
 }
 
-// Posisi dropdown dihitung terhadap viewport, bukan terhadap search bar,
-// karena dropdown dirender lewat portal di luar section.
 interface DropdownPlacement {
     above: boolean;
     top: number;
@@ -75,11 +104,44 @@ interface DropdownPlacement {
     maxHeight: number;
 }
 
+interface DetailMetric {
+    label: string;
+    value: number;
+}
+
+interface DetailCrumb {
+    label: string;
+    onClick?: () => void;
+}
+
+interface DetailView {
+    meta: string;
+    title: string;
+    crumbs: DetailCrumb[];
+    tone: CoverageTone;
+    statusLabel: string;
+    metrics: DetailMetric[];
+    message: string | null;
+    showBoundaryCredit: boolean;
+}
+
 const DROPDOWN_EDGE_GAP = 8;
 const DROPDOWN_MAX_HEIGHT = 288;
 
-// Ikon hanya penanda jenis layanan, dipilih dari kata kunci nama layanan yang
-// dikelola Admin, supaya opsi tetap terbaca saat daftar layanan berubah.
+const TONE_BADGE: Record<CoverageTone, string> = {
+    green: "bg-success-bg text-success-fg border-success-border",
+    red: "bg-danger-bg text-danger-fg border-danger-border",
+    yellow: "bg-warning-bg text-warning-fg border-warning-border",
+    neutral: "bg-info-bg text-info-fg border-info-border",
+};
+
+const TONE_DOT: Record<CoverageTone, string> = {
+    green: "bg-[#16A34A]",
+    red: "bg-[#DC2626]",
+    yellow: "bg-[#F59E0B]",
+    neutral: "bg-[#94A3B8]",
+};
+
 function serviceIconFor(label: string) {
     const text = label.toLowerCase();
     if (text.includes("cctv") || text.includes("kamera")) return Video;
@@ -88,22 +150,82 @@ function serviceIconFor(label: string) {
     return Cpu;
 }
 
+/**
+ * Terjemahkan kegagalan request menjadi pesan sesuai penyebabnya. Sebelumnya
+ * semua error (termasuk HTTP 500 dan rate limit) ditampilkan sebagai masalah
+ * koneksi internet pengguna, sehingga penyebab sebenarnya tidak terlihat.
+ */
+function describeCoverageError(err: any, fallback: string): string {
+    const response = err?.response;
+
+    if (!response) {
+        if (err?.code === "ECONNABORTED" || err?.code === "ETIMEDOUT") {
+            return "Server NDS tidak merespons tepat waktu. Silakan coba lagi beberapa saat lagi.";
+        }
+        return "Tidak dapat menghubungi server NDS. Periksa koneksi internet Anda lalu coba lagi.";
+    }
+
+    const status: number = response.status;
+    const serverMessage =
+        typeof response.data?.message === "string" ? response.data.message : null;
+
+    if (status === 419) {
+        return "Sesi halaman sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.";
+    }
+    if (status === 422) return serverMessage ?? fallback;
+    if (status === 404) return serverMessage ?? "Wilayah tidak ditemukan pada data wilayah NDS.";
+    if (status === 429) return "Terlalu banyak permintaan. Tunggu beberapa saat lalu coba lagi.";
+    if (status === 503) {
+        return serverMessage ?? "Layanan cek jangkauan sedang tidak tersedia. Coba beberapa saat lagi.";
+    }
+    if (status >= 500) {
+        return "Server NDS mengalami kendala saat memproses permintaan. Silakan coba beberapa saat lagi.";
+    }
+
+    return serverMessage ?? fallback;
+}
+
+function villageTone(summary: HamletSummary | null, status?: CoverageResult["status"]): CoverageTone {
+    if (summary && summary.total > 0) {
+        if (summary.overall_status === "all_reachable") return "green";
+        if (summary.overall_status === "partially_reachable") return "yellow";
+        if (summary.overall_status === "none_reachable") return "red";
+    }
+    if (status === "available") return "green";
+    if (status === "development") return "yellow";
+    if (status === "unavailable") return "red";
+    return "neutral";
+}
+
 export function CoverageCheckSection({ settings, coverageServices = [] }: CoverageCheckSectionProps) {
-    const serviceOptions = useMemo(() => {
-        const managed = coverageServices.filter((name) => Boolean(name && name.trim()));
-        return ["Semua Layanan NDS", ...managed];
-    }, [coverageServices]);
+    const serviceOptions = [
+        "Semua Layanan NDS",
+        ...coverageServices.filter((name) => Boolean(name && name.trim())),
+    ];
 
     const [location, setLocation] = useState("");
-    // Kode desa dari saran yang dipilih. Dikirim ke backend agar wilayah tidak
-    // diidentifikasi hanya dari nama yang bisa sama di banyak kecamatan.
     const [selectedLocationCode, setSelectedLocationCode] = useState<string | null>(null);
     const [selectedService, setSelectedService] = useState(serviceOptions[0]);
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState<CoverageResult | null>(null);
+    const [regionResult, setRegionResult] = useState<PublicRegionData | null>(null);
+    const [selectedLevel, setSelectedLevel] = useState<LocationSuggestion["level"]>(null);
     const [error, setError] = useState<string | null>(null);
-    // Respons axios bisa datang setelah pengunjung pindah halaman; jangan
-    // sentuh state komponen yang sudah lepas.
+    const [detailsOpen, setDetailsOpen] = useState(false);
+    // Dinaikkan saat pencarian dikosongkan agar peta kembali ke framing awal.
+    const [mapResetKey, setMapResetKey] = useState(0);
+    const [focusedHamletId, setFocusedHamletId] = useState<number | null>(null);
+    const [villageViewport, setVillageViewport] = useState<{
+        lat: number;
+        lng: number;
+        zoom?: number;
+        key: number;
+    } | null>(null);
+    const [boundaryState, setBoundaryState] = useState<{
+        status: "idle" | "loading" | "available" | "unavailable" | "error";
+        data: VillageBoundary | VillageBoundaryFailure | null;
+    }>({ status: "idle", data: null });
+
     const aliveRef = useRef(true);
     const checkRunningRef = useRef(false);
     useEffect(() => {
@@ -113,8 +235,6 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
         };
     }, []);
 
-    // Autocomplete lokasi: debounce 250ms, request lama dibatalkan lewat
-    // AbortController supaya tidak menimpa hasil ketikan yang lebih baru.
     const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
     const [suggestOpen, setSuggestOpen] = useState(false);
     const [suggestLoading, setSuggestLoading] = useState(false);
@@ -124,16 +244,14 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
     const suggestListRef = useRef<HTMLDivElement>(null);
     const suggestAbortRef = useRef<AbortController | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
-    // Respons yang datang setelah input kehilangan fokus tidak boleh membuka
-    // dropdown lagi, misalnya saat pengunjung sudah mengklik elemen lain.
     const inputFocusedRef = useRef(false);
-    // Setelah kota dipilih, `location` berubah dan effect pencarian saran akan
-    // berjalan lagi. Tanpa penanda ini, dropdown terbuka kembali menutupi
-    // kartu hasil yang baru saja dimuat.
-    const skipSuggestFetchRef = useRef(false);
+    // Label yang diisi secara programatik (pilih saran / navigasi wilayah).
+    // Sebelumnya penanda ini berupa boolean yang selalu dikonsumsi efek berikutnya;
+    // bila label baru sama dengan nilai input saat ini, state tidak berubah, efek
+    // tidak berjalan, dan penanda tertinggal sehingga ketikan pengguna berikutnya
+    // ikut dilewati dan dropdown saran tidak pernah muncul.
+    const programmaticLabelRef = useRef<string | null>(null);
 
-    // Dropdown tetap ter-mount sebentar setelah ditutup supaya animasi keluar
-    // sempat berjalan, lalu dilepas dari DOM.
     const [suggestMounted, setSuggestMounted] = useState(false);
     const [suggestPlacement, setSuggestPlacement] = useState<DropdownPlacement | null>(null);
 
@@ -149,8 +267,8 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
     useEffect(() => {
         const query = location.trim();
 
-        if (skipSuggestFetchRef.current) {
-            skipSuggestFetchRef.current = false;
+        if (programmaticLabelRef.current !== null && programmaticLabelRef.current === query) {
+            programmaticLabelRef.current = null;
             setSuggestions([]);
             setSuggestOpen(false);
             setSuggestLoading(false);
@@ -167,8 +285,6 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
 
         setSuggestLoading(true);
         setSuggestError(null);
-        // Panel dibuka sejak karakter pertama supaya status memuat terlihat
-        // sebagai bagian dari daftar, bukan hanya spinner di dalam input.
         if (inputFocusedRef.current) {
             setSuggestOpen(true);
         }
@@ -182,6 +298,7 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
                 .get(`${appBase()}/coverage/suggestions`, {
                     params: { q: query },
                     signal: controller.signal,
+                    timeout: 10000,
                 })
                 .then((response) => {
                     if (controller.signal.aborted) return;
@@ -190,12 +307,10 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
                     setSuggestOpen(inputFocusedRef.current);
                     setSuggestLoading(false);
                 })
-                .catch(() => {
+                .catch((err) => {
                     if (controller.signal.aborted) return;
-                    // Gagal mengambil saran bukan alasan menutup pencarian manual;
-                    // tampilkan error di panel agar pengunjung tahu alasannya.
                     setSuggestions([]);
-                    setSuggestError("Saran wilayah gagal dimuat. Periksa koneksi lalu coba lagi.");
+                    setSuggestError(describeCoverageError(err, "Saran wilayah gagal dimuat. Coba lagi."));
                     setSuggestOpen(inputFocusedRef.current);
                     setSuggestLoading(false);
                 });
@@ -210,9 +325,6 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
         };
     }, []);
 
-    // Dropdown menutup saat klik di luar kotak pencarian, di luar dropdown, atau
-    // saat menekan Escape. Dropdown berada di portal, jadi pemeriksaannya
-    // mencakup dua node, bukan hanya pembungkus input.
     useEffect(() => {
         const onMouseDown = (e: MouseEvent) => {
             const target = e.target as Node;
@@ -235,10 +347,6 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
         };
     }, [suggestOpen]);
 
-    // Posisi dropdown dihitung dari kotak input: selebar search bar dan
-    // tingginya dibatasi ruang yang masih terlihat. Bila ruang di bawah input
-    // tidak cukup (input dekat tepi bawah, atau keyboard mobile terbuka),
-    // panel dibalik ke atas input supaya tetap utuh dan bisa diklik.
     const updateSuggestPlacement = useCallback(() => {
         const anchor = suggestBoxRef.current;
         if (!anchor) return;
@@ -273,8 +381,6 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
         updateSuggestPlacement();
     }, [suggestOpen, suggestions, updateSuggestPlacement]);
 
-    // Ikuti scroll halaman dan perubahan ukuran viewport/keyboard selama
-    // dropdown terbuka, dengan rAF agar pengukuran tidak menumpuk.
     useEffect(() => {
         if (!suggestOpen) return;
 
@@ -301,7 +407,6 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
         };
     }, [suggestOpen, updateSuggestPlacement]);
 
-    // Opsi yang digerakkan dengan panah keyboard ikut digulir ke area terlihat.
     useEffect(() => {
         if (!suggestOpen || activeIndex < 0) return;
         document
@@ -309,10 +414,15 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
             ?.scrollIntoView({ block: "nearest" });
     }, [activeIndex, suggestOpen]);
 
-    const runCheck = async (rawLocation: string, service: string, locationCode?: string | null) => {
+    const runCheck = async (
+        rawLocation: string,
+        service: string,
+        locationCode?: string | null,
+        focusHamletId?: number | null
+    ) => {
         const trimmed = rawLocation.trim();
         if ((!trimmed || trimmed.length < 2) && !locationCode) {
-            setError("Silakan masukkan nama kota, kecamatan, desa, atau area lokasi Anda.");
+            setError("Masukkan minimal 2 karakter nama desa, kecamatan, atau kota.");
             return;
         }
 
@@ -321,46 +431,127 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
 
         setError(null);
         setResult(null);
+        setRegionResult(null);
+        setFocusedHamletId(null);
+        setDetailsOpen(false);
         setLoading(true);
 
         try {
-            const response = await axios.post(`${appBase()}/coverage/check`, {
-                location: trimmed,
-                location_code: locationCode || undefined,
-                service,
-            });
-            if (aliveRef.current) setResult(response.data);
+            const response = await axios.post(
+                `${appBase()}/coverage/check`,
+                {
+                    location: trimmed,
+                    location_code: locationCode || undefined,
+                    service,
+                },
+                { timeout: 30000 }
+            );
+            if (aliveRef.current) {
+                setResult(response.data);
+                // Saran dusun langsung menyorot dusun yang dipilih pada peta desa.
+                if (focusHamletId) setFocusedHamletId(focusHamletId);
+                setDetailsOpen(true);
+            }
         } catch (err: any) {
             if (!aliveRef.current) return;
-            // Gagal jaringan atau server bukan berarti lokasi tidak terverifikasi.
-            // Tampilkan sebagai error supaya status cakupan tidak dikarang.
-            const validationMessage =
-                err?.response?.status === 422 ? err?.response?.data?.message : null;
-            setError(
-                validationMessage ||
-                    "Pengecekan belum dapat diproses. Periksa koneksi internet Anda lalu coba lagi."
-            );
+            setError(describeCoverageError(err, "Pengecekan belum dapat diproses. Coba lagi."));
         } finally {
             checkRunningRef.current = false;
             if (aliveRef.current) setLoading(false);
         }
     };
 
+    const runRegionCheck = async (
+        level: RegionLevel,
+        code: string,
+        label: string
+    ) => {
+        setError(null);
+        setResult(null);
+        setRegionResult(null);
+        setFocusedHamletId(null);
+        setDetailsOpen(false);
+        setLoading(true);
+
+        try {
+            const response = await axios.get(`${appBase()}/coverage/region`, {
+                params: { level, code },
+                // Batas BIG di server bisa memakan puluhan detik; timeout di sini
+                // hanya mencegah spinner menggantung tanpa batas.
+                timeout: 45000,
+            });
+            if (!aliveRef.current) return;
+
+            if (response.data?.level === "village") {
+                // Desa tetap memakai kartu jangkauan dusun yang lengkap.
+                setSelectedLocationCode(code);
+                await runCheck(label, selectedService, code);
+                return;
+            }
+
+            setRegionResult(response.data as PublicRegionData);
+            setDetailsOpen(true);
+        } catch (err: any) {
+            if (!aliveRef.current) return;
+            setError(describeCoverageError(err, "Peta wilayah belum dapat dimuat. Coba lagi."));
+        } finally {
+            if (aliveRef.current) setLoading(false);
+        }
+    };
+
+    const goToRegion = (level: RegionLevel, code: string, name: string) => {
+        programmaticLabelRef.current = name.trim();
+        setLocation(name);
+        setSelectedLocationCode(code);
+        setSelectedLevel(level);
+        void runRegionCheck(level, code, name);
+    };
+
     const handleCheck = async (e: React.FormEvent) => {
         e.preventDefault();
+        setSuggestOpen(false);
+
+        if (
+            selectedLevel &&
+            selectedLevel !== "village" &&
+            selectedLevel !== "hamlet" &&
+            selectedLocationCode
+        ) {
+            await runRegionCheck(selectedLevel, selectedLocationCode, location);
+            return;
+        }
+
         await runCheck(location, selectedService, selectedLocationCode);
     };
 
-    // Memilih saran mengisi input dengan nama kota dan langsung menjalankan
-    // pengecekan jangkauan untuk kota tersebut.
     const selectSuggestion = (item: LocationSuggestion) => {
-        skipSuggestFetchRef.current = true;
+        programmaticLabelRef.current = item.label.trim();
         setSuggestOpen(false);
         setLocation(item.label);
         setSelectedLocationCode(item.code || null);
+        setSelectedLevel(item.level ?? null);
         setSuggestions([]);
         setActiveIndex(-1);
+
+        if (item.level === "hamlet" && item.code) {
+            setSelectedLevel("village");
+            void runCheck(item.label, selectedService, item.code, item.hamlet_id ?? null);
+            return;
+        }
+
+        if (item.code && item.level && item.level !== "village" && item.level !== "hamlet") {
+            void runRegionCheck(item.level, item.code, item.label);
+            return;
+        }
+
         void runCheck(item.label, selectedService, item.code);
+    };
+
+    const selectAmbiguousVillage = (village: MatchingVillageOption) => {
+        programmaticLabelRef.current = village.name.trim();
+        setLocation(village.name);
+        setSelectedLocationCode(village.code);
+        void runCheck(village.name, selectedService, village.code);
     };
 
     const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -378,24 +569,28 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
         }
     };
 
-    const handleReset = () => {
-        setResult(null);
-        setError(null);
-        setLocation("");
-        setSelectedLocationCode(null);
-    };
-
     const clearLocation = () => {
         suggestAbortRef.current?.abort();
-        skipSuggestFetchRef.current = true;
+        programmaticLabelRef.current = null;
         setLocation("");
         setSelectedLocationCode(null);
+        setSelectedLevel(null);
+        setResult(null);
+        setRegionResult(null);
+        setDetailsOpen(false);
+        setFocusedHamletId(null);
         setSuggestions([]);
         setSuggestOpen(false);
         setSuggestLoading(false);
         setActiveIndex(-1);
         setError(null);
+        setMapResetKey((key) => key + 1);
         inputRef.current?.focus();
+    };
+
+    const closeDetails = () => {
+        setDetailsOpen(false);
+        setFocusedHamletId(null);
     };
 
     const resultHierarchy = result
@@ -408,7 +603,135 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
           )
         : [];
 
+    const hamlets = result?.hamlets ?? [];
+    const mappedHamlets = hamlets.filter(
+        (h) => h.has_coordinates && isValidCoordinatePair(h.latitude, h.longitude)
+    );
+    const hamletSummary = result?.hamlet_summary ?? null;
+
+    const mapVillage = result?.village ?? null;
+    const mapVillageName = mapVillage?.name || (result?.village_code ? result.village_name : null);
+    const mapVillageCode = mapVillage?.code || result?.village_code || "";
+    const hasVillageMap = Boolean(
+        result && result.status !== "ambiguous" && mapVillageCode && mapVillageName
+    );
+
+    // Batas administratif desa dimuat dari BIG setelah desa dipilih. Selama
+    // menunggu, peta tetap tampil tanpa polygon; bila BIG belum memetakan desa
+    // tersebut, peta memakai pusat desa hasil geocode sebagai gantinya.
+    useEffect(() => {
+        if (!hasVillageMap || !mapVillageCode) {
+            setBoundaryState({ status: "idle", data: null });
+            return;
+        }
+
+        let cancelled = false;
+        const controller = new AbortController();
+        setBoundaryState({ status: "loading", data: null });
+
+        void fetchVillageBoundary(mapVillageCode, controller.signal, "public").then((response) => {
+            if (cancelled) return;
+
+            if (!response) {
+                setBoundaryState({ status: "error", data: null });
+                return;
+            }
+
+            if (response.throttled) {
+                setBoundaryState({ status: "error", data: response });
+                return;
+            }
+
+            setBoundaryState({
+                status: response.available ? "available" : "unavailable",
+                data: response,
+            });
+        });
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
+    }, [hasVillageMap, mapVillageCode]);
+
+    const boundaryGeometry =
+        boundaryState.status === "available" &&
+        boundaryState.data !== null &&
+        "geojson" in boundaryState.data
+            ? boundaryState.data.geojson
+            : null;
+
+    // Kunci memakai kode desa: berganti desa otomatis membuang polygon lama.
+    const mapBoundary = boundaryGeometry && mapVillageCode
+        ? { geometry: boundaryGeometry, key: mapVillageCode }
+        : null;
+
+    // Peta desa tetap ditampilkan walau belum ada marker dusun. Bila batas BIG
+    // tersedia, peta sudah dipusatkan ke polygon desa sehingga geocode pusat
+    // desa tidak perlu dijalankan.
+    useEffect(() => {
+        if (!hasVillageMap || !mapVillageName || boundaryGeometry) {
+            setVillageViewport(null);
+            return;
+        }
+
+        let cancelled = false;
+        const controller = new AbortController();
+        setVillageViewport(null);
+
+        geocodeVillage(
+            {
+                name: mapVillageName,
+                district: mapVillage?.district ?? result?.district,
+                city: mapVillage?.city ?? result?.city,
+                province: mapVillage?.province ?? result?.province,
+            },
+            controller.signal
+        )
+            .then((found) => {
+                if (!cancelled && found) {
+                    setVillageViewport({ ...found, key: Date.now() });
+                }
+            });
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
+    }, [
+        hasVillageMap,
+        mapVillageName,
+        boundaryGeometry,
+        mapVillage?.district,
+        mapVillage?.city,
+        mapVillage?.province,
+        result?.district,
+        result?.city,
+        result?.province,
+    ]);
+
+    const handleRegionChildSelect = (child: RegionChild) => {
+        if (child.level === "hamlet") return;
+
+        if (child.level === "village") {
+            programmaticLabelRef.current = child.name.trim();
+            setLocation(child.name);
+            setSelectedLocationCode(child.code);
+            setSelectedLevel("village");
+            void runCheck(child.name, selectedService, child.code);
+            return;
+        }
+
+        goToRegion(child.level, child.code, child.name);
+    };
+
     const hasWhatsApp = waNumber(settings?.contact_whatsapp || settings?.contact_phone) !== "";
+
+    const detailAreaLabel = regionResult
+        ? regionResult.breadcrumb.map((crumb) => crumb.name).join(", ") || location.trim()
+        : resultHierarchy.length > 0
+          ? resultHierarchy.join(", ")
+          : location.trim();
 
     const getWhatsAppUrl = () => {
         const phone = settings?.contact_whatsapp || settings?.contact_phone || "";
@@ -416,369 +739,603 @@ export function CoverageCheckSection({ settings, coverageServices = [] }: Covera
 
         if (number) {
             const textMessage = encodeURIComponent(
-                `Halo NDS, saya ingin konsultasi ketersediaan ${selectedService} di ${location.trim()}. Mohon informasi jangkauan dan spesifikasinya.`
+                `Halo NDS, saya ingin konsultasi ketersediaan layanan di ${detailAreaLabel}. Mohon informasi jangkauan dan pemasangannya.`
             );
             return `https://wa.me/${number}?text=${textMessage}`;
         }
         return route("contact");
     };
 
+    // Ringkas data terpilih menjadi satu panel detail kontekstual. Statistik dan
+    // daftar lengkap tidak lagi ditampilkan sekaligus.
+    let detailView: DetailView | null = null;
+
+    if (regionResult) {
+        const crumbs: DetailCrumb[] = regionResult.breadcrumb.map((crumb, index) => ({
+            label: crumb.name,
+            onClick:
+                index === regionResult.breadcrumb.length - 1
+                    ? undefined
+                    : () => goToRegion(crumb.level, crumb.code, crumb.name),
+        }));
+
+        detailView = {
+            meta: regionResult.region.label,
+            title: regionResult.region.name,
+            crumbs,
+            tone: regionResult.status_meta.tone,
+            statusLabel: regionResult.status_meta.label,
+            metrics: [
+                { label: "Terjangkau", value: regionResult.stats.reachable },
+                { label: "Belum terjangkau", value: regionResult.stats.not_reachable },
+            ],
+            message: null,
+            showBoundaryCredit: true,
+        };
+    } else if (result && result.status !== "ambiguous") {
+        const summary = result.hamlet_summary ?? null;
+        const title = result.village?.name || result.area_name || result.title;
+        const villageCode = result.village?.code || result.village_code || "";
+
+        const crumbs: DetailCrumb[] = [];
+        const ancestors: Array<{ level: RegionLevel; digits: number; name?: string | null }> = [
+            { level: "province", digits: 2, name: result.village?.province ?? result.province },
+            { level: "regency", digits: 4, name: result.village?.city ?? result.city },
+            { level: "district", digits: 6, name: result.village?.district ?? result.district },
+        ];
+
+        ancestors.forEach((ancestor) => {
+            if (!ancestor.name || villageCode.length < ancestor.digits) return;
+            const code = villageCode.slice(0, ancestor.digits);
+            const name = ancestor.name;
+            crumbs.push({ label: name, onClick: () => goToRegion(ancestor.level, code, name) });
+        });
+        crumbs.push({ label: title });
+
+        detailView = {
+            meta: result.service_name || selectedService,
+            title,
+            crumbs,
+            tone: villageTone(summary, result.status),
+            statusLabel:
+                summary && summary.total > 0
+                    ? summary.overall_label
+                    : result.status_label || result.title,
+            metrics:
+                summary && summary.total > 0
+                    ? [
+                          { label: "Dusun terjangkau", value: summary.reachable },
+                          { label: "Belum terjangkau", value: summary.not_reachable },
+                      ]
+                    : [],
+            message: summary && summary.total > 0 ? null : result.message,
+            showBoundaryCredit: Boolean(mapBoundary),
+        };
+    }
+
+    // Peta sengaja tidak dirender sebelum ada wilayah yang dipilih. Target peta
+    // berasal dari hasil cek desa atau data wilayah provinsi/kabupaten/kecamatan.
+    const hasMapTarget = Boolean(
+        regionResult ||
+            (result &&
+                result.status !== "ambiguous" &&
+                (result.village_code || result.village?.code))
+    );
+    const selectedRegionLabel =
+        regionResult?.region.name ??
+        detailView?.title ??
+        (selectedLocationCode ? location.trim() : "");
+    const selectedRegionMeta = detailView?.meta ?? null;
+
     return (
         <section id="coverage" className="relative overflow-hidden bg-navy text-white">
-            <div className="container-nds py-20 lg:py-28">
-                <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="container-nds py-16 lg:py-20">
+                <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
                     <div className="lg:col-span-5">
-                        <h2 className="gsap-reveal heading-2 text-balance text-white">
-                            Cek Jangkauan Layanan
-                        </h2>
-                        <p className="gsap-reveal mt-4 max-w-md text-sm leading-relaxed text-white/75 sm:text-base">
-                            Masukkan lokasi dan jenis layanan untuk melihat ketersediaan wilayah.
-                        </p>
-                    </div>
+                        <div className="lg:sticky lg:top-24">
+                            <h2 className="heading-2 text-balance text-white">
+                                Cek Jangkauan Layanan
+                            </h2>
+                            <p className="mt-3 max-w-md text-sm leading-relaxed text-white/70 sm:text-base">
+                                Ketik nama provinsi, kabupaten/kota, kecamatan, atau desa, lalu pilih
+                                wilayah dari saran untuk melihat peta jangkauannya.
+                            </p>
 
-                    <div className="lg:col-span-7">
-                        <form onSubmit={handleCheck} className="gsap-reveal flex flex-col gap-3">
-                            {/* Search Input Lokasi + Autocomplete */}
+                            <form
+                                onSubmit={handleCheck}
+                                className="mt-6 rounded-2xl border border-white/15 bg-white/[0.06] p-4 sm:p-5"
+                            >
                             <div
                                 ref={suggestBoxRef}
-                                className="relative flex h-12 w-full min-w-0 items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3.5 transition-colors focus-within:border-electric-light focus-within:bg-white/15 focus-within:ring-2 focus-within:ring-electric-light/30 hover:border-white/35 sm:gap-2.5 sm:px-4"
+                                className="flex h-12 items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 transition-colors focus-within:border-electric-light focus-within:bg-white/15 focus-within:ring-2 focus-within:ring-electric-light/30"
                             >
-                        <Search className="h-5 w-5 shrink-0 text-electric-light" aria-hidden="true" />
-                        <label htmlFor="coverage-location" className="sr-only">
-                            Masukkan alamat atau nama wilayah
-                        </label>
-                        <input
-                            id="coverage-location"
-                            type="text"
-                            value={location}
-                            onChange={(e) => {
-                                setLocation(e.target.value);
-                                setSelectedLocationCode(null);
-                                if (error) setError(null);
-                            }}
-                            onFocus={() => {
-                                inputFocusedRef.current = true;
-                                if (suggestions.length > 0) setSuggestOpen(true);
-                            }}
-                            onBlur={() => {
-                                inputFocusedRef.current = false;
-                                setSuggestOpen(false);
-                            }}
-                            onKeyDown={onInputKeyDown}
-                            ref={inputRef}
-                            role="combobox"
-                            aria-expanded={suggestOpen}
-                            aria-controls="coverage-suggestions"
-                            aria-autocomplete="list"
-                            aria-activedescendant={suggestOpen && activeIndex >= 0 ? `coverage-suggestion-${activeIndex}` : undefined}
-                            autoComplete="off"
-                            enterKeyHint="search"
-                            placeholder="Contoh: SCBD Jakarta"
-                            className="w-full min-w-0 bg-transparent text-base leading-6 text-white placeholder:text-white/60 focus:outline-none sm:text-sm"
-                            disabled={loading}
-                        />
-                        {suggestLoading && (
-                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-electric-light" aria-hidden="true" />
-                        )}
-                        {location && !loading && (
-                            <button
-                                type="button"
-                                onClick={clearLocation}
-                                aria-label="Hapus lokasi"
-                                className="-mr-1.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-light"
-                            >
-                                <X className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                        )}
-                    </div>
+                                <Search className="h-5 w-5 shrink-0 text-electric-light" aria-hidden="true" />
+                                <label htmlFor="coverage-location" className="sr-only">
+                                    Cari nama provinsi, kabupaten/kota, kecamatan, atau desa
+                                </label>
+                                <input
+                                    id="coverage-location"
+                                    type="text"
+                                    value={location}
+                                    onChange={(e) => {
+                                        // Ketikan pengguna membatalkan penanda programatik,
+                                        // agar saran selalu dimuat saat nilai berubah.
+                                        programmaticLabelRef.current = null;
+                                        setLocation(e.target.value);
+                                        setSelectedLocationCode(null);
+                                        setSelectedLevel(null);
+                                        // Ketikan baru berarti pilihan lama tidak berlaku lagi;
+                                        // peta lama disembunyikan sampai wilayah baru dipilih.
+                                        setResult(null);
+                                        setRegionResult(null);
+                                        setDetailsOpen(false);
+                                        setFocusedHamletId(null);
+                                        if (error) setError(null);
+                                    }}
+                                    onFocus={() => {
+                                        inputFocusedRef.current = true;
+                                        if (suggestions.length > 0) setSuggestOpen(true);
+                                    }}
+                                    onBlur={() => {
+                                        inputFocusedRef.current = false;
+                                        setSuggestOpen(false);
+                                    }}
+                                    onKeyDown={onInputKeyDown}
+                                    ref={inputRef}
+                                    role="combobox"
+                                    aria-expanded={suggestOpen}
+                                    aria-controls="coverage-suggestions"
+                                    aria-autocomplete="list"
+                                    aria-activedescendant={
+                                        suggestOpen && activeIndex >= 0
+                                            ? `coverage-suggestion-${activeIndex}`
+                                            : undefined
+                                    }
+                                    autoComplete="off"
+                                    enterKeyHint="search"
+                                    placeholder="Cari provinsi, kota, kecamatan, atau desa"
+                                    className="h-full w-full min-w-0 bg-transparent text-sm text-white placeholder:text-white/60 focus:outline-none"
+                                    disabled={loading}
+                                />
+                                {suggestLoading && (
+                                    <Loader2
+                                        className="h-4 w-4 shrink-0 animate-spin text-electric-light"
+                                        aria-hidden="true"
+                                    />
+                                )}
+                                {location && !loading && (
+                                    <button
+                                        type="button"
+                                        onClick={clearLocation}
+                                        aria-label="Hapus lokasi"
+                                        className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-light"
+                                    >
+                                        <X className="h-4 w-4" aria-hidden="true" />
+                                    </button>
+                                )}
+                            </div>
 
-                    {/* Dropdown saran kota dirender lewat portal ke <body>.
-                        Section pembungkus memakai `overflow-hidden` dan form
-                        mendapat `transform` dari animasi GSAP; keduanya membuat
-                        dropdown ber-z-index tinggi tetap terpotong atau kalah
-                        dari kartu hasil di bawahnya bila dirender di tempat.
-                        Portal melepaskannya dari stacking context tersebut,
-                        lalu posisinya dihitung dari kotak input. */}
-                    {suggestMounted &&
-                        suggestPlacement &&
-                        createPortal(
-                            <div
-                                id="coverage-suggestions"
-                                ref={suggestListRef}
-                                role="listbox"
-                                aria-label="Saran lokasi"
-                                style={{
-                                    position: "fixed",
-                                    ...(suggestPlacement.above
-                                        ? { bottom: suggestPlacement.bottom }
-                                        : { top: suggestPlacement.top }),
-                                    left: suggestPlacement.left,
-                                    width: suggestPlacement.width,
-                                    zIndex: "var(--layer-dropdown, 60)",
-                                }}
-                                className={`overflow-hidden rounded-xl border border-border-soft bg-white text-navy shadow-modal ${
-                                    suggestOpen ? "nds-dropdown" : "nds-dropdown-out"
-                                }`}
-                            >
-                                <ul
-                                    className="overflow-y-auto overscroll-contain p-1.5"
-                                    style={{ maxHeight: suggestPlacement.maxHeight }}
+                            <div className="mt-3">
+                                <label
+                                    htmlFor="coverage-service"
+                                    className="mb-1.5 block text-xs font-medium text-white/70"
                                 >
-                                    {suggestions.length === 0 && suggestLoading && (
-                                        <li
-                                            className="flex items-center gap-2 px-3 py-3 text-sm text-body-text"
-                                            aria-live="polite"
-                                        >
-                                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-tech-blue" aria-hidden="true" />
-                                            <span>Mencari wilayah...</span>
-                                        </li>
-                                    )}
-                                    {suggestions.length === 0 && !suggestLoading && suggestError && (
-                                        <li className="flex items-start gap-2 px-3 py-3 text-sm text-danger-fg" aria-live="polite">
-                                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                                            <span>{suggestError}</span>
-                                        </li>
-                                    )}
-                                    {suggestions.length === 0 && !suggestLoading && !suggestError && (
-                                        <li className="px-3 py-3 text-sm text-body-text" aria-live="polite">
-                                            Tidak ada wilayah yang cocok dengan &ldquo;{location.trim()}&rdquo;.
-                                        </li>
-                                    )}
-                                    {suggestions.map((item, index) => {
-                                        const isActive = index === activeIndex;
-                                        const subLabel = [item.city, item.district, item.province]
-                                            .filter(Boolean)
-                                            .join(", ");
+                                    Jenis layanan
+                                </label>
+                                <Select
+                                    value={selectedService}
+                                    onValueChange={(val) => setSelectedService(val)}
+                                >
+                                    <SelectTrigger
+                                        id="coverage-service"
+                                        className="h-12 w-full border-white/20 bg-white/10 text-sm text-white hover:border-white/35 hover:bg-white/15 focus:ring-electric-light"
+                                    >
+                                        <SelectValue placeholder="Pilih jenis layanan" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {serviceOptions.map((label) => {
+                                            const Icon = serviceIconFor(label);
+                                            return (
+                                                <SelectItem key={label} value={label}>
+                                                    <div className="flex items-center gap-2">
+                                                        <Icon className="h-4 w-4 shrink-0 text-tech-blue" />
+                                                        <span>{label}</span>
+                                                    </div>
+                                                </SelectItem>
+                                            );
+                                        })}
+                                    </SelectContent>
+                                </Select>
+                            </div>
 
-                                        return (
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="mt-3 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-white px-6 text-sm font-semibold text-navy transition-colors hover:bg-light-gray focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-light disabled:cursor-wait disabled:opacity-70"
+                            >
+                                {loading ? (
+                                    <>
+                                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                        <span>Memeriksa wilayah...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span>Cek Ketersediaan</span>
+                                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                                    </>
+                                )}
+                            </button>
+
+                            {error && (
+                                <p
+                                    role="alert"
+                                    className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-red-200"
+                                >
+                                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{error}</span>
+                                </p>
+                            )}
+                        </form>
+
+                        {suggestMounted &&
+                            suggestPlacement &&
+                            createPortal(
+                                <div
+                                    id="coverage-suggestions"
+                                    ref={suggestListRef}
+                                    role="listbox"
+                                    aria-label="Saran desa dan wilayah"
+                                    style={{
+                                        position: "fixed",
+                                        ...(suggestPlacement.above
+                                            ? { bottom: suggestPlacement.bottom }
+                                            : { top: suggestPlacement.top }),
+                                        left: suggestPlacement.left,
+                                        width: suggestPlacement.width,
+                                        zIndex: "var(--layer-dropdown, 60)",
+                                    }}
+                                    className={`overflow-hidden rounded-xl border border-border-soft bg-white text-navy shadow-modal ${
+                                        suggestOpen ? "nds-dropdown" : "nds-dropdown-out"
+                                    }`}
+                                >
+                                    <ul
+                                        className="overflow-y-auto overscroll-contain p-1.5"
+                                        style={{ maxHeight: suggestPlacement.maxHeight }}
+                                    >
+                                        {suggestions.length === 0 && suggestLoading && (
                                             <li
-                                                key={`${item.code ?? item.label}-${item.district ?? ""}-${index}`}
-                                                id={`coverage-suggestion-${index}`}
-                                                role="option"
-                                                aria-selected={isActive}
+                                                className="flex items-center gap-2 px-3 py-3 text-sm text-body-text"
+                                                aria-live="polite"
                                             >
-                                                <button
-                                                    type="button"
-                                                    tabIndex={-1}
-                                                    onMouseDown={(e) => e.preventDefault()}
-                                                    onClick={() => selectSuggestion(item)}
-                                                    onMouseEnter={() => setActiveIndex(index)}
-                                                    className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
-                                                        isActive ? "bg-electric-light" : "hover:bg-light-gray"
-                                                    }`}
+                                                <Loader2
+                                                    className="h-4 w-4 shrink-0 animate-spin text-tech-blue"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>Mencari desa dan wilayah</span>
+                                            </li>
+                                        )}
+                                        {suggestions.length === 0 && !suggestLoading && suggestError && (
+                                            <li
+                                                className="flex items-start gap-2 px-3 py-3 text-sm text-danger-fg"
+                                                aria-live="polite"
+                                            >
+                                                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                                <span>{suggestError}</span>
+                                            </li>
+                                        )}
+                                        {suggestions.length === 0 && !suggestLoading && !suggestError && (
+                                            <li className="px-3 py-3 text-sm text-body-text" aria-live="polite">
+                                                Tidak ada wilayah yang cocok dengan &ldquo;{location.trim()}&rdquo;.
+                                            </li>
+                                        )}
+                                        {suggestions.map((item, index) => {
+                                            const isActive = index === activeIndex;
+                                            const subLabel = [item.district, item.city, item.province]
+                                                .filter(Boolean)
+                                                .join(", ");
+                                            const hamletCount = item.hamlet_summary?.total ?? 0;
+
+                                            return (
+                                                <li
+                                                    key={`${item.code ?? item.label}-${item.district ?? ""}-${index}`}
+                                                    id={`coverage-suggestion-${index}`}
+                                                    role="option"
+                                                    aria-selected={isActive}
                                                 >
-                                                    <span className="flex min-w-0 items-center gap-2.5">
-                                                        <MapPin className="h-4 w-4 shrink-0 text-tech-blue" aria-hidden="true" />
-                                                        <span className="min-w-0">
-                                                            <span className="block truncate text-sm font-semibold text-navy">
-                                                                {item.label}
+                                                    <button
+                                                        type="button"
+                                                        tabIndex={-1}
+                                                        onMouseDown={(e) => e.preventDefault()}
+                                                        onClick={() => selectSuggestion(item)}
+                                                        onMouseEnter={() => setActiveIndex(index)}
+                                                        className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
+                                                            isActive ? "bg-electric-light" : "hover:bg-[#F6F8FC]"
+                                                        }`}
+                                                    >
+                                                        <span className="flex min-w-0 items-center gap-2.5">
+                                                            <MapPin
+                                                                className="h-4 w-4 shrink-0 text-tech-blue"
+                                                                aria-hidden="true"
+                                                            />
+                                                            <span className="min-w-0">
+                                                                <span className="block truncate text-sm font-medium text-navy">
+                                                                    {item.label}
+                                                                </span>
+                                                                {subLabel && (
+                                                                    <span className="block truncate text-xs text-body-text">
+                                                                        {subLabel}
+                                                                    </span>
+                                                                )}
                                                             </span>
-                                                            {subLabel && (
-                                                                <span className="block truncate text-xs text-body-text">
-                                                                    {subLabel}
+                                                        </span>
+                                                        <span className="flex shrink-0 items-center gap-2">
+                                                            {item.level === "hamlet" && (
+                                                                <span className="rounded-md bg-info-bg px-2 py-0.5 text-[10px] font-semibold text-info-fg">
+                                                                    Dusun
+                                                                </span>
+                                                            )}
+                                                            {hamletCount > 0 && (
+                                                                <span className="text-xs font-medium tabular-nums text-body-text">
+                                                                    {item.hamlet_summary?.reachable}/{hamletCount} dusun
+                                                                </span>
+                                                            )}
+                                                            {item.covered && (
+                                                                <span
+                                                                    className={`rounded-md px-2 py-0.5 text-xs font-medium ${
+                                                                        item.covered === "available"
+                                                                            ? "bg-success-bg text-success-fg"
+                                                                            : item.covered === "development"
+                                                                              ? "bg-warning-bg text-warning-fg"
+                                                                              : "bg-danger-bg text-danger-fg"
+                                                                    }`}
+                                                                >
+                                                                    {item.covered === "available"
+                                                                        ? "Terjangkau"
+                                                                        : item.covered === "development"
+                                                                          ? "Pengembangan"
+                                                                          : "Belum terjangkau"}
                                                                 </span>
                                                             )}
                                                         </span>
-                                                    </span>
-                                                    {item.covered && (
-                                                        <span
-                                                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                                                                item.covered === "available"
-                                                                    ? "bg-success-bg text-success-fg"
-                                                                    : item.covered === "development"
-                                                                      ? "bg-warning-bg text-warning-fg"
-                                                                      : "bg-neutral-bg text-neutral-fg"
-                                                            }`}
-                                                        >
-                                                            {item.covered === "available"
-                                                                ? "Tersedia"
-                                                                : item.covered === "development"
-                                                                  ? "Pengembangan"
-                                                                  : "Belum"}
-                                                        </span>
-                                                    )}
-                                                </button>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            </div>,
-                            document.body
+                                                    </button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </div>,
+                                document.body
+                            )}
+
+                            {selectedRegionLabel && (
+                                <div className="mt-4 rounded-xl border border-white/15 bg-white/[0.06] p-4">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <p className="text-[11px] text-white/50">Wilayah dipilih</p>
+                                            <p className="mt-1 truncate text-sm font-semibold text-white">
+                                                {selectedRegionLabel}
+                                            </p>
+                                            {selectedRegionMeta && (
+                                                <p className="mt-0.5 truncate text-xs text-white/60">
+                                                    {selectedRegionMeta}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={clearLocation}
+                                            className="shrink-0 cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold text-electric-light transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-light"
+                                        >
+                                            Hapus pilihan
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="relative lg:col-span-7 lg:self-start">
+                        {hasMapTarget && (
+                            <div className="overflow-hidden rounded-2xl bg-[#EEF3FA] sm:h-[560px] lg:h-[600px]">
+                                <HamletCoverageMap
+                                    hamlets={mappedHamlets}
+                                    region={regionResult}
+                                    mode="view"
+                                    focusedHamletId={focusedHamletId}
+                                    viewportTarget={villageViewport}
+                                    boundary={mapBoundary}
+                                    resetViewKey={mapResetKey}
+                                    onMarkerSelect={(hamlet) => setFocusedHamletId(hamlet.id)}
+                                    onRegionChildSelect={handleRegionChildSelect}
+                                    chrome={false}
+                                    className="h-full"
+                                    heightClassName="h-[52svh] min-h-[380px] sm:h-full"
+                                    zoomControlPosition="bottomright"
+                                    ariaLabel="Peta jangkauan layanan NDS"
+                                />
+                            </div>
                         )}
 
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                                {/* shadcn/ui Select for Services */}
-                                <div className="w-full sm:w-64">
-                                    <Select value={selectedService} onValueChange={(val) => setSelectedService(val)}>
-                                        <SelectTrigger className="h-12 w-full select-none border-white/20 bg-white/10 text-white hover:border-white/35 hover:bg-white/15 focus:ring-electric-light">
-                                            <SelectValue placeholder="Pilih Jenis Layanan" />
-                                        </SelectTrigger>
-                                        {/* Panel mengikuti lebar konten, perilaku kini berasal
-                                            dari ui/select.tsx secara global. */}
-                                        <SelectContent>
-                                            {serviceOptions.map((label) => {
-                                                const Icon = serviceIconFor(label);
-                                                return (
-                                                    <SelectItem key={label} value={label}>
-                                                        <div className="flex items-center gap-2">
-                                                            <Icon className="h-4 w-4 text-tech-blue shrink-0" />
-                                                            <span>{label}</span>
-                                                        </div>
-                                                    </SelectItem>
-                                                );
-                                            })}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                {/* Tombol Aksi Utama */}
-                                <Button
-                                    type="submit"
-                                    variant="primaryOnDark"
-                                    size="lg"
-                                    disabled={loading}
-                                    className="h-12 w-full flex-none border-white bg-white px-7 font-semibold text-navy hover:border-light-gray hover:bg-light-gray active:bg-white sm:w-auto"
-                                >
-                                    {loading ? (
-                                        <>
-                                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                                            <span>Memeriksa...</span>
-                                        </>
-                                    ) : (
-                                        <span>Cek Ketersediaan</span>
-                                    )}
-                                </Button>
+                        {!hasMapTarget && loading && (
+                            <div className="flex min-h-[420px] flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center">
+                                <Loader2 className="h-6 w-6 animate-spin text-electric-light" aria-hidden="true" />
+                                <p className="mt-3 text-sm font-semibold text-white">Memuat data wilayah...</p>
+                                <p className="mt-1 text-xs text-white/60">Peta akan tampil setelah wilayah ditemukan.</p>
                             </div>
-                        </form>
+                        )}
 
-                {error && (
-                    <p role="alert" className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-danger-border">
-                        <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{error}</span>
-                    </p>
-                )}
+                        {!hasMapTarget && !loading && !(detailsOpen && result?.status === "ambiguous") && (
+                            <div className="flex min-h-[420px] flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center lg:min-h-[560px]">
+                                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-electric-light">
+                                    <MapPin className="h-6 w-6" aria-hidden="true" />
+                                </div>
+                                <p className="mt-4 text-base font-semibold text-white">Peta muncul setelah wilayah dipilih</p>
+                                <p className="mt-1 max-w-sm text-sm leading-relaxed text-white/60">
+                                    Gunakan kolom pencarian di sebelah kiri, lalu pilih salah satu wilayah
+                                    dari daftar saran untuk melihat jangkauan layanan NDS.
+                                </p>
+                            </div>
+                        )}
 
-                {/* Area Hasil Pengecekan */}
-                {result && (
-                    <div className="mt-8" aria-live="polite">
-                        <div className="mb-3 flex items-center justify-between gap-4">
-                            <p className="text-sm font-semibold text-white/90">Hasil pengecekan</p>
-                            <button
-                                type="button"
-                                onClick={handleReset}
-                                className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-electric-light hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-light"
-                            >
-                                <RefreshCw className="h-3.5 w-3.5" />
-                                <span>Periksa Wilayah Lain</span>
-                            </button>
-                        </div>
+                    {/* Panel detail kontekstual: hanya muncul saat wilayah dipilih. */}
+                    {detailsOpen && result?.status === "ambiguous" && result.matching_villages && (
+                        <aside
+                            aria-live="polite"
+                            className="mt-4 rounded-2xl border border-border-soft bg-white p-4 text-navy shadow-[0_16px_40px_rgba(11,23,48,0.18)]"
+                        >
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="text-[11px] text-body-text">Beberapa desa cocok</p>
+                                    <h3 className="mt-0.5 text-base font-semibold text-navy">{result.title}</h3>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={closeDetails}
+                                    aria-label="Tutup detail"
+                                    className="-mr-1 -mt-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate transition-colors hover:bg-light-gray hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                >
+                                    <X className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                            </div>
 
-                        <div className="rounded-xl border border-white/20 bg-white p-6 text-navy shadow-default sm:p-8">
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border-soft">
-                                <div className="flex items-center gap-3.5">
-                                    <div
-                                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${
-                                            result.status === "available"
-                                                ? "bg-success-bg text-success-fg"
-                                                : result.status === "development"
-                                                  ? "bg-warning-bg text-warning-fg"
-                                                  : result.status === "unavailable"
-                                                    ? "bg-danger-bg text-danger-fg"
-                                                    : "bg-info-bg text-info-fg"
-                                        }`}
-                                    >
-                                        {result.status === "available" ? (
-                                            <CheckCircle2 className="h-6 w-6" />
-                                        ) : result.status === "development" ? (
-                                            <Clock className="h-6 w-6" />
-                                        ) : (
-                                            <MapPin className="h-6 w-6" />
-                                        )}
-                                    </div>
-                                    <div>
-                                        <span className="text-xs font-semibold text-primary">
-                                            {result.service_name || selectedService}
+                            <div className="mt-3 flex flex-col gap-1">
+                                {result.matching_villages.map((village) => {
+                                    const sub = [village.district, village.city, village.province]
+                                        .filter(Boolean)
+                                        .join(", ");
+                                    const count = village.hamlet_summary?.total ?? 0;
+
+                                    return (
+                                        <button
+                                            key={village.code}
+                                            type="button"
+                                            onClick={() => selectAmbiguousVillage(village)}
+                                            className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-border-soft px-3 py-2 text-left transition-colors hover:border-tech-blue hover:bg-light-gray focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        >
+                                            <span className="min-w-0">
+                                                <span className="block truncate text-sm font-medium text-navy">
+                                                    {village.name}
+                                                </span>
+                                                {sub && (
+                                                    <span className="block truncate text-[11px] text-body-text">
+                                                        {sub}
+                                                    </span>
+                                                )}
+                                            </span>
+                                            {count > 0 && (
+                                                <span className="shrink-0 text-xs font-medium tabular-nums text-body-text">
+                                                    {village.hamlet_summary?.reachable}/{count} dusun
+                                                </span>
+                                            )}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </aside>
+                    )}
+
+                    {detailsOpen && detailView && result?.status !== "ambiguous" && (
+                        <aside
+                            aria-live="polite"
+                            className={`mt-3 rounded-2xl border border-border-soft bg-white p-4 text-navy shadow-[0_16px_40px_rgba(11,23,48,0.18)] ${
+                                hasMapTarget
+                                    ? "sm:absolute sm:bottom-4 sm:left-4 sm:mt-0 sm:z-[900] sm:w-[360px] sm:max-h-[calc(100%_-_2rem)] sm:overflow-y-auto"
+                                    : ""
+                            }`}
+                        >
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="truncate text-[11px] text-body-text">{detailView.meta}</p>
+                                    <h3 className="mt-0.5 truncate text-base font-semibold text-navy">
+                                        {detailView.title}
+                                    </h3>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={closeDetails}
+                                    aria-label="Tutup detail"
+                                    className="-mr-1 -mt-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate transition-colors hover:bg-light-gray hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                >
+                                    <X className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                            </div>
+
+                            {detailView.crumbs.length > 1 && (
+                                <nav
+                                    aria-label="Hierarki wilayah"
+                                    className="mt-1 flex flex-wrap items-center gap-x-1 text-[11px] text-body-text"
+                                >
+                                    {detailView.crumbs.map((crumb, index) => (
+                                        <span key={`${crumb.label}-${index}`} className="inline-flex items-center gap-1">
+                                            {index > 0 && (
+                                                <ChevronRight className="h-3 w-3 text-slate" aria-hidden="true" />
+                                            )}
+                                            {crumb.onClick ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={crumb.onClick}
+                                                    className="cursor-pointer rounded underline-offset-2 transition-colors hover:text-navy hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                >
+                                                    {crumb.label}
+                                                </button>
+                                            ) : (
+                                                <span className="text-navy">{crumb.label}</span>
+                                            )}
                                         </span>
-                                        <h3 className="text-lg font-bold text-navy sm:text-xl">
-                                            {result.title}
-                                        </h3>
-                                    </div>
-                                </div>
+                                    ))}
+                                </nav>
+                            )}
 
-                                <span
-                                    className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
-                                        result.status === "available"
-                                            ? "badge-success"
-                                            : result.status === "development"
-                                              ? "badge-warning"
-                                              : result.status === "unavailable"
-                                                ? "badge-danger"
-                                                : "badge-secondary"
-                                    }`}
-                                >
-                                    {result.status_label ||
-                                        (result.status === "available"
-                                            ? "Tersedia"
-                                            : result.status === "development"
-                                              ? "Dalam Pengembangan"
-                                              : result.status === "unavailable"
-                                                ? "Belum Tersedia"
-                                                : "Perlu Konfirmasi")}
-                                </span>
+                            <div
+                                className={`mt-3 inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold ${TONE_BADGE[detailView.tone]}`}
+                            >
+                                <span className={`h-1.5 w-1.5 rounded-full ${TONE_DOT[detailView.tone]}`} />
+                                {detailView.statusLabel}
                             </div>
 
-                            <p className="mt-5 text-sm sm:text-base leading-relaxed text-body-text">
-                                {result.message}
-                            </p>
-
-                            {resultHierarchy.length > 0 && (
-                                <dl className="mt-5 grid gap-4 border-t border-border-soft pt-4 text-sm sm:grid-cols-2">
-                                    <div className="min-w-0">
-                                        <dt className="text-xs font-semibold text-body-text">Wilayah</dt>
-                                        <dd className="mt-0.5 font-semibold text-navy">
-                                            {resultHierarchy.join(", ")}
-                                        </dd>
-                                    </div>
-                                    <div className="min-w-0">
-                                        <dt className="text-xs font-semibold text-body-text">Layanan</dt>
-                                        <dd className="mt-0.5 font-semibold text-navy">
-                                            {result.service_name || selectedService}
-                                        </dd>
-                                    </div>
+                            {detailView.metrics.length > 0 && (
+                                <dl className="mt-3 flex gap-6 border-t border-border-soft pt-3">
+                                    {detailView.metrics.map((metric) => (
+                                        <div key={metric.label}>
+                                            <dt className="text-[11px] text-body-text">{metric.label}</dt>
+                                            <dd className="mt-0.5 text-lg font-semibold tabular-nums text-navy">
+                                                {metric.value}
+                                            </dd>
+                                        </div>
+                                    ))}
                                 </dl>
                             )}
 
-                            {result.notes && (
-                                <p className="mt-4 rounded-lg bg-light-gray px-4 py-3 text-sm leading-relaxed text-body-text">
-                                    {result.notes}
+                            {detailView.message && (
+                                <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-body-text">
+                                    {detailView.message}
                                 </p>
                             )}
 
-                            {/* Satu tindak lanjut saja. Bila nomor WhatsApp tersedia,
-                                tombol membuka chat; bila tidak, tombol menuju formulir. */}
-                            <div className="mt-6 border-t border-border-soft pt-4">
+                            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border-soft pt-3">
                                 {hasWhatsApp ? (
                                     <a
                                         href={getWhatsAppUrl()}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="btn-primary inline-flex min-h-11 items-center gap-2 px-6 py-2.5 text-sm font-semibold"
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy transition-colors hover:text-tech-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                     >
-                                        <Send className="h-4 w-4" />
-                                        <span>Konsultasikan via WhatsApp</span>
+                                        <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                                        <span>Konsultasi via WhatsApp</span>
                                     </a>
                                 ) : (
                                     <Link
                                         href={route("contact")}
-                                        className="btn-primary inline-flex min-h-11 items-center gap-2 px-6 py-2.5 text-sm font-semibold"
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy transition-colors hover:text-tech-blue"
                                     >
-                                        <span>Konsultasikan Wilayah Ini</span>
+                                        <span>Konsultasikan wilayah ini</span>
                                     </Link>
                                 )}
+                                {detailView.showBoundaryCredit && (
+                                    <span className="text-[10px] text-slate">Batas: BIG</span>
+                                )}
                             </div>
-                        </div>
-                    </div>
-                )}
+                        </aside>
+                    )}
                     </div>
                 </div>
             </div>

@@ -9,7 +9,6 @@ use App\Models\Promo;
 use App\Models\Service;
 use App\Models\ServiceCoverage;
 use App\Models\SupportTicket;
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -32,8 +31,6 @@ class DashboardController extends Controller
             'coverages_available' => ServiceCoverage::where('status', 'available')->count(),
             'unread_messages' => ContactMessage::where('status', 'unread')->count(),
             'total_messages' => ContactMessage::count(),
-            'customers' => User::where('role', 'customer')->count(),
-            'active_customers' => User::where('role', 'customer')->where('status', 'active')->count(),
             'open_tickets' => SupportTicket::whereIn('status', ['open', 'in_progress', 'waiting_customer'])->count(),
         ];
 

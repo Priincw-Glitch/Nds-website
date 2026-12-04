@@ -1,11 +1,41 @@
-import { Head, useForm, router } from "@inertiajs/react";
+import { Head, useForm } from "@inertiajs/react";
+import axios from "axios";
 import { route } from "ziggy-js";
-import { useEffect, useRef, useState } from "react";
-import { Plus, Pencil, MapPin, X, Check, Search, ShieldCheck, Clock, AlertTriangle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+    AlertTriangle,
+    Check,
+    ChevronRight,
+    Layers,
+    Loader2,
+    MapPin,
+    Pencil,
+    Plus,
+    Search,
+    ShieldCheck,
+    Trash2,
+    X,
+} from "lucide-react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import { DeleteButton } from "@/Components/admin/DeleteButton";
-import { Pagination } from "@/Components/admin/Pagination";
-import RegionCombobox, { type RegionOption } from "@/Components/admin/RegionCombobox";
+import {
+    CoverageHierarchyMap,
+    type CoverageLevel,
+    type CoverageTarget,
+    type HierarchyData,
+} from "@/Components/admin/CoverageHierarchyMap";
+import {
+    reverseGeocodeCoordinate,
+    type ReverseGeocodeResult,
+} from "@/utils/geocodeVillage";
+import { isPointInGeometry, type BoundaryGeometry } from "@/utils/villageBoundary";
+import {
+    isValidCoordinatePair,
+    type CoverageTone,
+    type HamletItem,
+    type HamletStatus,
+    type HamletSummary,
+} from "@/types/coverage";
 
 interface CoverageItem {
     id: number;
@@ -23,7 +53,6 @@ interface CoverageItem {
     notes?: string | null;
     is_active: boolean;
     service?: { id: number; name: string } | null;
-    village?: { code: string; name: string } | null;
 }
 
 interface ServiceOption {
@@ -31,44 +60,386 @@ interface ServiceOption {
     name: string;
 }
 
-interface PageProps {
-    coverages: {
-        data: CoverageItem[];
-        links: any[];
-        current_page: number;
-        last_page: number;
-        total: number;
-        from?: number;
-        to?: number;
-    };
-    services: ServiceOption[];
-    filters: {
-        q?: string;
-        status?: string;
-    };
+interface RegionSuggestion {
+    label: string;
+    code: string | null;
+    level: CoverageLevel | "hamlet" | null;
+    hamlet_id?: number;
+    city?: string | null;
+    district?: string | null;
+    province?: string | null;
 }
 
-export default function CoveragesIndex({ coverages, services, filters }: PageProps) {
-    const [editing, setEditing] = useState<CoverageItem | null>(null);
-    const [searchQuery, setSearchQuery] = useState(filters.q || "");
+interface PageProps {
+    services: ServiceOption[];
+    initialVillageCode?: string | null;
+}
 
-    // Referensi wilayah: provinsi dimuat sekali saat halaman dibuka; kota &
-    // kecamatan diambil per tingkat mengikuti pilihan induknya.
-    const [provinceOptions, setProvinceOptions] = useState<RegionOption[] | null>(null);
-    const [regencyOptions, setRegencyOptions] = useState<RegionOption[] | null>(null);
-    const [districtOptions, setDistrictOptions] = useState<RegionOption[] | null>(null);
-    const [villageOptions, setVillageOptions] = useState<RegionOption[] | null>(null);
-    const [loadingRegencies, setLoadingRegencies] = useState(false);
-    const [loadingDistricts, setLoadingDistricts] = useState(false);
-    const [loadingVillages, setLoadingVillages] = useState(false);
-    const [provinceValue, setProvinceValue] = useState<RegionOption | null>(null);
-    const [regencyValue, setRegencyValue] = useState<RegionOption | null>(null);
-    const [districtValue, setDistrictValue] = useState<RegionOption | null>(null);
-    const [villageValue, setVillageValue] = useState<RegionOption | null>(null);
-    const regencyCache = useRef<Map<string, RegionOption[]>>(new Map());
-    const districtCache = useRef<Map<string, RegionOption[]>>(new Map());
-    const villageCache = useRef<Map<string, RegionOption[]>>(new Map());
-    const legacyMatch = useRef<CoverageItem | null>(null);
+interface HamletFormState {
+    name: string;
+    status: HamletStatus | "inherit";
+    latitude: string;
+    longitude: string;
+    notes: string;
+    is_active: boolean;
+}
+
+type PolicyStatus = "reachable" | "not_reachable" | null;
+
+const EMPTY_HAMLET_FORM: HamletFormState = {
+    name: "",
+    status: "reachable",
+    latitude: "",
+    longitude: "",
+    notes: "",
+    is_active: true,
+};
+
+const LEVEL_LABEL: Record<CoverageLevel | "hamlet", string> = {
+    province: "Provinsi",
+    regency: "Kabupaten/Kota",
+    district: "Kecamatan",
+    village: "Desa/Kelurahan",
+    hamlet: "Dusun",
+};
+
+const TONE_BADGE: Record<CoverageTone, string> = {
+    green: "border-success-border bg-success-bg text-success-fg",
+    red: "border-danger-border bg-danger-bg text-danger-fg",
+    yellow: "border-warning-border bg-warning-bg text-warning-fg",
+    neutral: "border-border-soft bg-[#F6F8FC] text-slate",
+};
+
+const COVERAGE_STATUS: Record<
+    CoverageItem["status"],
+    { label: string; badge: string }
+> = {
+    available: { label: "Tersedia", badge: "border-success-border bg-success-bg text-success-fg" },
+    development: { label: "Pengembangan", badge: "border-warning-border bg-warning-bg text-warning-fg" },
+    unavailable: { label: "Belum tersedia", badge: "border-danger-border bg-danger-bg text-danger-fg" },
+};
+
+const TARGET_STORAGE_KEY = "admin:coverage-target";
+
+function isCoverageTarget(value: unknown): value is CoverageTarget {
+    if (!value || typeof value !== "object") return false;
+    const candidate = value as CoverageTarget;
+    return (
+        typeof candidate.code === "string" &&
+        ["province", "regency", "district", "village"].includes(candidate.level)
+    );
+}
+
+function initialTarget(initialVillageCode: string | null): CoverageTarget | null {
+    if (initialVillageCode) return { level: "village", code: initialVillageCode };
+
+    if (typeof window === "undefined") return null;
+
+    const params = new URLSearchParams(window.location.search);
+    const level = params.get("level") as CoverageLevel | null;
+    const code = params.get("code");
+    if (code && level && ["province", "regency", "district", "village"].includes(level)) {
+        return { level, code };
+    }
+
+    // Simpan wilayah terakhir agar pilihan tidak hilang setelah Inertia
+    // memuat ulang halaman ketika cakupan wilayah disimpan.
+    try {
+        const stored = window.sessionStorage.getItem(TARGET_STORAGE_KEY);
+        if (stored) {
+            const parsed = JSON.parse(stored);
+            if (isCoverageTarget(parsed)) return parsed;
+        }
+    } catch {
+        // sessionStorage tidak tersedia (mode privat): abaikan.
+    }
+
+    return null;
+}
+
+function overallBadgeClass(status?: HamletSummary["overall_status"]) {
+    switch (status) {
+        case "all_reachable":
+            return "bg-success-bg text-success-fg border border-success-border";
+        case "partially_reachable":
+            return "bg-warning-bg text-warning-fg border border-warning-border";
+        case "none_reachable":
+            return "bg-danger-bg text-danger-fg border border-danger-border";
+        default:
+            return "bg-neutral-bg text-neutral-fg border border-neutral-border";
+    }
+}
+
+function parseCoordPair(latRaw: string, lngRaw: string) {
+    const latTrim = latRaw.trim();
+    const lngTrim = lngRaw.trim();
+    if (!latTrim || !lngTrim) return null;
+    const lat = Number(latTrim);
+    const lng = Number(lngTrim);
+    if (!isValidCoordinatePair(lat, lng)) return null;
+    return { lat, lng };
+}
+
+const STATUS_OPTIONS: Array<{
+    value: PolicyStatus;
+    label: string;
+    activeClass: string;
+}> = [
+    { value: "reachable", label: "Terjangkau", activeClass: "border-success-border bg-success-bg text-success-fg" },
+    { value: "not_reachable", label: "Belum", activeClass: "border-danger-border bg-danger-bg text-danger-fg" },
+    { value: null, label: "Ikuti induk", activeClass: "border-[#CBD5E1] bg-[#F6F8FC] text-navy" },
+];
+
+export default function CoveragesIndex({ services, initialVillageCode = null }: PageProps) {
+    const [target, setTarget] = useState<CoverageTarget | null>(() =>
+        initialTarget(initialVillageCode)
+    );
+    const [resetViewKey, setResetViewKey] = useState(0);
+    const [refreshToken, setRefreshToken] = useState(0);
+    const [hierarchy, setHierarchy] = useState<HierarchyData | null>(null);
+    const [hierarchyLoading, setHierarchyLoading] = useState(false);
+    const [hierarchyError, setHierarchyError] = useState<string | null>(null);
+    const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+    useEffect(() => {
+        try {
+            if (target) {
+                window.sessionStorage.setItem(TARGET_STORAGE_KEY, JSON.stringify(target));
+            } else {
+                window.sessionStorage.removeItem(TARGET_STORAGE_KEY);
+            }
+        } catch {
+            // sessionStorage tidak tersedia: pilihan tetap berjalan di memori.
+        }
+    }, [target?.level, target?.code]);
+
+    /* ---------------------------------------------------------------- */
+    /* Pencarian wilayah tunggal                                        */
+    /* ---------------------------------------------------------------- */
+
+    const [query, setQuery] = useState("");
+    const [suggestions, setSuggestions] = useState<RegionSuggestion[]>([]);
+    const [searching, setSearching] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [pendingHamletId, setPendingHamletId] = useState<number | null>(null);
+
+    useEffect(() => {
+        const term = query.trim();
+        if (term.length < 2) {
+            setSuggestions([]);
+            setSearching(false);
+            return;
+        }
+
+        const controller = new AbortController();
+        setSearching(true);
+        const timer = window.setTimeout(() => {
+            fetch(`${route("coverage.suggestions")}?q=${encodeURIComponent(term)}`, {
+                headers: { Accept: "application/json" },
+                signal: controller.signal,
+            })
+                .then((res) => (res.ok ? res.json() : Promise.reject(new Error("gagal"))))
+                .then((payload) => setSuggestions(payload?.suggestions ?? []))
+                .catch(() => {
+                    if (!controller.signal.aborted) setSuggestions([]);
+                })
+                .finally(() => {
+                    if (!controller.signal.aborted) setSearching(false);
+                });
+        }, 300);
+
+        return () => {
+            controller.abort();
+            window.clearTimeout(timer);
+        };
+    }, [query]);
+
+    const chooseSuggestion = (suggestion: RegionSuggestion) => {
+        setSearchOpen(false);
+        setQuery("");
+
+        if (suggestion.level === "hamlet" && suggestion.code) {
+            setPendingHamletId(suggestion.hamlet_id ?? null);
+            setTarget({ level: "village", code: suggestion.code });
+            return;
+        }
+
+        if (suggestion.code && suggestion.level && suggestion.level !== "hamlet") {
+            setPendingHamletId(null);
+            setTarget({ level: suggestion.level, code: suggestion.code });
+        }
+    };
+
+    /* ---------------------------------------------------------------- */
+    /* Data peta wilayah terpilih                                       */
+    /* ---------------------------------------------------------------- */
+
+    useEffect(() => {
+        if (!target) {
+            setHierarchy(null);
+            setHierarchyLoading(false);
+            setHierarchyError(null);
+            return;
+        }
+
+        let alive = true;
+        setHierarchyLoading(true);
+        setHierarchyError(null);
+
+        axios
+            .get(route("admin.coverages.hierarchy.show"), {
+                params: { level: target.level, code: target.code },
+                headers: { Accept: "application/json" },
+            })
+            .then((response) => {
+                if (!alive) return;
+                setHierarchy(response.data as HierarchyData);
+            })
+            .catch((err: any) => {
+                if (!alive) return;
+                setHierarchy(null);
+                setHierarchyError(err?.response?.data?.message ?? "Gagal memuat peta jangkauan wilayah.");
+            })
+            .finally(() => {
+                if (alive) setHierarchyLoading(false);
+            });
+
+        return () => {
+            alive = false;
+        };
+    }, [target?.level, target?.code, refreshToken]);
+
+    /* ---------------------------------------------------------------- */
+    /* Data dusun & cakupan layanan desa terpilih                       */
+    /* ---------------------------------------------------------------- */
+
+    const [hamlets, setHamlets] = useState<HamletItem[]>([]);
+    const [hamletSummary, setHamletSummary] = useState<HamletSummary | null>(null);
+    const [loadingHamlets, setLoadingHamlets] = useState(false);
+    const [editingHamlet, setEditingHamlet] = useState<HamletItem | null>(null);
+    const [hamletFormOpen, setHamletFormOpen] = useState(false);
+    const [form, setForm] = useState<HamletFormState>(EMPTY_HAMLET_FORM);
+    const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+    const [savingHamlet, setSavingHamlet] = useState(false);
+    const [busyHamletId, setBusyHamletId] = useState<number | null>(null);
+    const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+    const [selectedHamletId, setSelectedHamletId] = useState<number | null>(null);
+    const [focusedHamletId, setFocusedHamletId] = useState<number | null>(null);
+
+    const [villageCoverages, setVillageCoverages] = useState<CoverageItem[]>([]);
+    const [loadingCoverages, setLoadingCoverages] = useState(false);
+    const [coverageFormOpen, setCoverageFormOpen] = useState(false);
+    const [editingCoverage, setEditingCoverage] = useState<CoverageItem | null>(null);
+
+    const loadHamlets = useCallback(async (villageCode: string) => {
+        setLoadingHamlets(true);
+        try {
+            const response = await fetch(
+                `${route("admin.coverages.hamlets.index")}?village_code=${villageCode}`,
+                { headers: { Accept: "application/json" } }
+            );
+            if (!response.ok) throw new Error("gagal");
+            const payload = await response.json();
+            setHamlets(payload.hamlets ?? []);
+            setHamletSummary(payload.summary ?? null);
+        } catch {
+            setHamlets([]);
+            setHamletSummary(null);
+            setFeedback({ type: "error", text: "Gagal memuat daftar dusun untuk desa terpilih." });
+        } finally {
+            setLoadingHamlets(false);
+        }
+    }, []);
+
+    const loadCoverages = useCallback(async (villageCode: string) => {
+        setLoadingCoverages(true);
+        try {
+            const response = await axios.get(route("admin.coverages.index"), {
+                params: { village_code: villageCode },
+                headers: { Accept: "application/json" },
+            });
+            setVillageCoverages(response.data?.coverages ?? []);
+        } catch {
+            setVillageCoverages([]);
+            setFeedback({ type: "error", text: "Gagal memuat cakupan layanan desa terpilih." });
+        } finally {
+            setLoadingCoverages(false);
+        }
+    }, []);
+
+    /* ---------------------------------------------------------------- */
+    /* Reverse geocoding untuk saran nama dusun                         */
+    /* ---------------------------------------------------------------- */
+
+    const [reverseLookup, setReverseLookup] = useState<{
+        status: "idle" | "loading" | "detected" | "suggestion" | "empty" | "error" | "throttled";
+        result: ReverseGeocodeResult | null;
+    }>({ status: "idle", result: null });
+    const [lookupCoordinate, setLookupCoordinate] = useState<{ lat: number; lng: number } | null>(null);
+    const autoFilledNameRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (!lookupCoordinate) return;
+
+        const controller = new AbortController();
+        let cancelled = false;
+        setReverseLookup({ status: "loading", result: null });
+
+        const timer = window.setTimeout(async () => {
+            const result = await reverseGeocodeCoordinate(
+                lookupCoordinate.lat,
+                lookupCoordinate.lng,
+                controller.signal
+            );
+            if (cancelled) return;
+
+            if (!result) {
+                setReverseLookup({ status: "error", result: null });
+                return;
+            }
+            if (result.throttled) {
+                setReverseLookup({ status: "throttled", result });
+                return;
+            }
+            if (!result.found || result.confidence === "none") {
+                setReverseLookup({ status: "empty", result });
+                return;
+            }
+            if (result.confidence === "suggestion") {
+                setReverseLookup({ status: "suggestion", result });
+                return;
+            }
+
+            setReverseLookup({ status: "detected", result });
+
+            if (result.name) {
+                const detectedName = result.name;
+                setForm((prev) => {
+                    const currentName = prev.name.trim();
+                    const canAutoFill = currentName === "" || currentName === autoFilledNameRef.current;
+                    if (!canAutoFill) return prev;
+                    autoFilledNameRef.current = detectedName;
+                    return { ...prev, name: detectedName };
+                });
+            }
+        }, 900);
+
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [lookupCoordinate]);
+
+    const resetReverseLookup = () => {
+        setLookupCoordinate(null);
+        setReverseLookup({ status: "idle", result: null });
+        autoFilledNameRef.current = null;
+    };
+
+    /* ---------------------------------------------------------------- */
+    /* Reset konteks saat wilayah berganti                              */
+    /* ---------------------------------------------------------------- */
 
     const { data, setData, post, put, processing, errors, reset } = useForm({
         area_name: "",
@@ -78,149 +449,359 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
         village_code: "",
         service_id: "" as number | string,
         service_name: "",
-        status: "available" as "available" | "development" | "unavailable",
+        status: "available" as CoverageItem["status"],
         notes: "",
         is_active: true,
     });
 
-    // Daftar provinsi untuk seluruh Indonesia dimuat saat halaman dibuka.
     useEffect(() => {
-        let alive = true;
-        fetch(route("admin.coverages.regions.provinces"), { headers: { Accept: "application/json" } })
-            .then((res) => (res.ok ? res.json() : Promise.reject(new Error("gagal memuat"))))
-            .then((list) => alive && setProvinceOptions(list))
-            .catch(() => alive && setProvinceOptions([]));
-        return () => {
-            alive = false;
-        };
-    }, []);
+        setHierarchy(null);
+        setHierarchyError(null);
+        setHamlets([]);
+        setHamletSummary(null);
+        setEditingHamlet(null);
+        setHamletFormOpen(false);
+        setForm(EMPTY_HAMLET_FORM);
+        setFormErrors({});
+        setSelectedHamletId(null);
+        setFocusedHamletId(null);
+        setConfirmDeleteId(null);
+        setVillageCoverages([]);
+        setCoverageFormOpen(false);
+        setEditingCoverage(null);
+        setPolicyMessage(null);
+        setFeedback(null);
+        resetReverseLookup();
+        reset();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [target?.level, target?.code]);
 
-    // Daftar kota/kabupaten mengikuti provinsi terpilih (cache per kode).
     useEffect(() => {
-        if (!data.province_code) return;
-        const cached = regencyCache.current.get(data.province_code);
-        if (cached) {
-            setRegencyOptions(cached);
+        if (hierarchy?.level !== "village") return;
+        void loadHamlets(hierarchy.code);
+        void loadCoverages(hierarchy.code);
+    }, [hierarchy?.level, hierarchy?.code, loadHamlets, loadCoverages]);
+
+    /* ---------------------------------------------------------------- */
+    /* Pengaturan status hierarki                                       */
+    /* ---------------------------------------------------------------- */
+
+    const [draftStatus, setDraftStatus] = useState<PolicyStatus>(null);
+    const [draftNotes, setDraftNotes] = useState("");
+    const [savingPolicy, setSavingPolicy] = useState(false);
+    const [policyMessage, setPolicyMessage] = useState<string | null>(null);
+
+    useEffect(() => {
+        setDraftStatus((hierarchy?.policy.status as PolicyStatus) ?? null);
+        setDraftNotes(hierarchy?.policy.notes ?? "");
+    }, [hierarchy?.code, hierarchy?.level, hierarchy?.policy.status, hierarchy?.policy.notes]);
+
+    const savePolicy = async () => {
+        if (!hierarchy) return;
+        setSavingPolicy(true);
+        setPolicyMessage(null);
+        setFeedback(null);
+
+        try {
+            await axios.put(
+                route("admin.coverages.hierarchy.policy"),
+                {
+                    level: hierarchy.level,
+                    code: hierarchy.code,
+                    status: draftStatus,
+                    notes: draftNotes,
+                },
+                { headers: { Accept: "application/json" } }
+            );
+
+            setPolicyMessage(
+                draftStatus === null
+                    ? "Pengaturan langsung dihapus, wilayah mengikuti status induk."
+                    : "Status jangkauan disimpan."
+            );
+            setRefreshToken((token) => token + 1);
+        } catch (err: any) {
+            setFeedback({
+                type: "error",
+                text: err?.response?.data?.message ?? "Gagal menyimpan status jangkauan.",
+            });
+        } finally {
+            setSavingPolicy(false);
+        }
+    };
+
+    /* ---------------------------------------------------------------- */
+    /* Dusun: tambah, ubah, status, hapus                               */
+    /* ---------------------------------------------------------------- */
+
+    const startEditHamlet = (hamlet: HamletItem) => {
+        setEditingHamlet(hamlet);
+        setSelectedHamletId(hamlet.id);
+        setFocusedHamletId(hamlet.id);
+        setHamletFormOpen(true);
+        setFormErrors({});
+        setFeedback(null);
+        resetReverseLookup();
+        setForm({
+            name: hamlet.name,
+            status: hamlet.direct_status ?? "inherit",
+            latitude: hamlet.has_coordinates && hamlet.latitude !== null ? String(hamlet.latitude) : "",
+            longitude: hamlet.has_coordinates && hamlet.longitude !== null ? String(hamlet.longitude) : "",
+            notes: hamlet.notes || "",
+            is_active: hamlet.is_active,
+        });
+    };
+
+    const startAddHamlet = () => {
+        if (hamletFormOpen && !editingHamlet) {
+            setHamletFormOpen(false);
             return;
         }
-        let alive = true;
-        setLoadingRegencies(true);
-        setRegencyOptions(null);
-        fetch(route("admin.coverages.regions.regencies", data.province_code), {
-            headers: { Accept: "application/json" },
-        })
-            .then((res) => (res.ok ? res.json() : Promise.reject(new Error("gagal memuat"))))
-            .then((list) => {
-                regencyCache.current.set(data.province_code, list);
-                if (alive) setRegencyOptions(list);
-            })
-            .catch(() => alive && setRegencyOptions([]))
-            .finally(() => alive && setLoadingRegencies(false));
-        return () => {
-            alive = false;
-        };
-    }, [data.province_code]);
+        setEditingHamlet(null);
+        setSelectedHamletId(null);
+        setForm(EMPTY_HAMLET_FORM);
+        setFormErrors({});
+        setHamletFormOpen(true);
+        resetReverseLookup();
+    };
 
-    // Daftar desa/kelurahan mengikuti kecamatan terpilih (cache per kode).
+    const cancelEditHamlet = () => {
+        setEditingHamlet(null);
+        setSelectedHamletId(null);
+        setHamletFormOpen(false);
+        setForm(EMPTY_HAMLET_FORM);
+        setFormErrors({});
+        resetReverseLookup();
+    };
+
     useEffect(() => {
-        if (!data.district_code) return;
-        const cached = villageCache.current.get(data.district_code);
-        if (cached) {
-            setVillageOptions(cached);
+        if (!pendingHamletId || hamlets.length === 0) return;
+        const found = hamlets.find((hamlet) => hamlet.id === pendingHamletId);
+        if (found) startEditHamlet(found);
+        setPendingHamletId(null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [hamlets, pendingHamletId]);
+
+    const handleMapClick = (lat: number, lng: number) => {
+        setHamletFormOpen(true);
+        setForm((prev) => ({ ...prev, latitude: lat.toFixed(7), longitude: lng.toFixed(7) }));
+        setFormErrors((prev) => {
+            if (!prev.latitude && !prev.longitude) return prev;
+            const next = { ...prev };
+            delete next.latitude;
+            delete next.longitude;
+            return next;
+        });
+        setLookupCoordinate({ lat, lng });
+    };
+
+    const handleCoordinateInput = (field: "latitude" | "longitude", value: string) => {
+        setForm((prev) => ({ ...prev, [field]: value }));
+        setLookupCoordinate(null);
+        setReverseLookup({ status: "idle", result: null });
+    };
+
+    const draftCoordinate = parseCoordPair(form.latitude, form.longitude);
+
+    const boundaryGeometry = useMemo<BoundaryGeometry | null>(() => {
+        if (!hierarchy || hierarchy.level !== "village") return null;
+        const geometry = hierarchy.geojson?.features?.[0]?.geometry;
+        return (geometry as BoundaryGeometry | undefined) ?? null;
+    }, [hierarchy]);
+
+    const draftOutsideBoundary = useMemo(() => {
+        if (!boundaryGeometry || !draftCoordinate) return null;
+        return !isPointInGeometry(draftCoordinate.lat, draftCoordinate.lng, boundaryGeometry);
+    }, [boundaryGeometry, draftCoordinate?.lat, draftCoordinate?.lng]);
+
+    const submitHamlet = async (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!hierarchy || hierarchy.level !== "village") return;
+
+        setSavingHamlet(true);
+        setFormErrors({});
+        setFeedback(null);
+
+        const hasLat = form.latitude.trim() !== "";
+        const hasLng = form.longitude.trim() !== "";
+        if (hasLat !== hasLng) {
+            setFormErrors({
+                latitude: "Isi pasangan latitude dan longitude, atau kosongkan keduanya.",
+            });
+            setSavingHamlet(false);
             return;
         }
-        let alive = true;
-        setLoadingVillages(true);
-        setVillageOptions(null);
-        fetch(route("admin.coverages.regions.villages", data.district_code), {
-            headers: { Accept: "application/json" },
-        })
-            .then((res) => (res.ok ? res.json() : Promise.reject(new Error("gagal memuat"))))
-            .then((list) => {
-                villageCache.current.set(data.district_code, list);
-                if (alive) setVillageOptions(list);
-            })
-            .catch(() => alive && setVillageOptions([]))
-            .finally(() => alive && setLoadingVillages(false));
-        return () => {
-            alive = false;
-        };
-    }, [data.district_code]);
-
-    // Daftar kecamatan mengikuti kota/kabupaten terpilih (cache per kode).
-    useEffect(() => {
-        if (!data.regency_code) return;
-        const cached = districtCache.current.get(data.regency_code);
-        if (cached) {
-            setDistrictOptions(cached);
+        if (hasLat && hasLng && draftOutsideBoundary === true) {
+            setFormErrors({
+                latitude:
+                    "Titik marker berada di luar batas administratif desa menurut BIG. Geser pin ke dalam area pada peta.",
+            });
+            setSavingHamlet(false);
             return;
         }
-        let alive = true;
-        setLoadingDistricts(true);
-        setDistrictOptions(null);
-        fetch(route("admin.coverages.regions.districts", data.regency_code), {
-            headers: { Accept: "application/json" },
-        })
-            .then((res) => (res.ok ? res.json() : Promise.reject(new Error("gagal memuat"))))
-            .then((list) => {
-                districtCache.current.set(data.regency_code, list);
-                if (alive) setDistrictOptions(list);
-            })
-            .catch(() => alive && setDistrictOptions([]))
-            .finally(() => alive && setLoadingDistricts(false));
-        return () => {
-            alive = false;
+
+        const byLevel = Object.fromEntries(hierarchy.breadcrumb.map((crumb) => [crumb.level, crumb.code]));
+
+        const payload = {
+            province_code: byLevel.province || undefined,
+            regency_code: byLevel.regency || undefined,
+            district_code: byLevel.district || undefined,
+            village_code: hierarchy.code,
+            name: form.name.trim(),
+            status: form.status === "inherit" ? null : form.status,
+            latitude: hasLat ? Number(form.latitude) : null,
+            longitude: hasLng ? Number(form.longitude) : null,
+            notes: form.notes.trim() || null,
+            is_active: form.is_active,
         };
-    }, [data.regency_code]);
 
-    const changeProvince = (option: RegionOption) => {
-        setProvinceValue(option);
-        setData("province_code", option.code);
-        // Reset tingkat di bawahnya agar tidak ada kombinasi lintas wilayah.
-        setRegencyValue(null);
-        setDistrictValue(null);
-        setVillageValue(null);
-        setData("regency_code", "");
-        setData("district_code", "");
-        setData("village_code", "");
+        try {
+            const response = editingHamlet
+                ? (
+                      await axios.put(route("admin.coverages.hamlets.update", editingHamlet.id), payload, {
+                          headers: { Accept: "application/json" },
+                      })
+                  ).data
+                : (
+                      await axios.post(route("admin.coverages.hamlets.store"), payload, {
+                          headers: { Accept: "application/json" },
+                      })
+                  ).data;
+
+            setHamlets(response.hamlets ?? []);
+            setHamletSummary(response.summary ?? null);
+            setFeedback({
+                type: "success",
+                text: response.message || "Data dusun berhasil disimpan.",
+            });
+            const savedId = response.hamlet?.id ?? null;
+            setEditingHamlet(null);
+            setHamletFormOpen(false);
+            setForm(EMPTY_HAMLET_FORM);
+            setSelectedHamletId(savedId);
+            setFocusedHamletId(savedId);
+            resetReverseLookup();
+            setRefreshToken((token) => token + 1);
+        } catch (err: any) {
+            const rawErrors = err?.response?.data?.errors;
+            if (err?.response?.status === 422 && rawErrors) {
+                const mapped: Record<string, string> = {};
+                Object.entries(rawErrors as Record<string, string[]>).forEach(([key, messages]) => {
+                    if (Array.isArray(messages) && messages[0]) mapped[key] = messages[0];
+                });
+                setFormErrors(mapped);
+            } else {
+                setFeedback({
+                    type: "error",
+                    text: err?.response?.data?.message || "Gagal menyimpan data dusun. Silakan coba lagi.",
+                });
+            }
+        } finally {
+            setSavingHamlet(false);
+        }
     };
 
-    const changeRegency = (option: RegionOption) => {
-        setRegencyValue(option);
-        setData("regency_code", option.code);
-        setDistrictValue(null);
-        setVillageValue(null);
-        setData("district_code", "");
-        setData("village_code", "");
+    const toggleHamletStatus = async (hamlet: HamletItem) => {
+        if (!hierarchy || hierarchy.level !== "village") return;
+        setBusyHamletId(hamlet.id);
+        setFeedback(null);
+
+        try {
+            const nextStatus: HamletStatus = hamlet.is_reachable ? "not_reachable" : "reachable";
+            const response = (
+                await axios.patch(
+                    route("admin.coverages.hamlets.toggle-status", hamlet.id),
+                    { village_code: hierarchy.code, status: nextStatus },
+                    { headers: { Accept: "application/json" } }
+                )
+            ).data;
+            setHamlets(response.hamlets ?? []);
+            setHamletSummary(response.summary ?? null);
+            if (editingHamlet?.id === hamlet.id) {
+                setEditingHamlet(response.hamlet ?? null);
+                setForm((prev) => ({ ...prev, status: nextStatus }));
+            }
+            setFeedback({ type: "success", text: `Status "${hamlet.name}" diperbarui.` });
+            setRefreshToken((token) => token + 1);
+        } catch {
+            setFeedback({ type: "error", text: "Gagal mengubah status jangkauan dusun." });
+        } finally {
+            setBusyHamletId(null);
+        }
     };
 
-    const changeDistrict = (option: RegionOption) => {
-        setDistrictValue(option);
-        setData("district_code", option.code);
-        setVillageValue(null);
-        setData("village_code", "");
+    const deleteHamlet = async (hamlet: HamletItem) => {
+        if (!hierarchy || hierarchy.level !== "village") return;
+        setBusyHamletId(hamlet.id);
+        setFeedback(null);
+
+        try {
+            const response = (
+                await axios.delete(route("admin.coverages.hamlets.destroy", hamlet.id), {
+                    data: { village_code: hierarchy.code },
+                    headers: { Accept: "application/json" },
+                })
+            ).data;
+            setHamlets(response.hamlets ?? []);
+            setHamletSummary(response.summary ?? null);
+            if (editingHamlet?.id === hamlet.id) cancelEditHamlet();
+            if (selectedHamletId === hamlet.id) setSelectedHamletId(null);
+            setConfirmDeleteId(null);
+            setFeedback({ type: "success", text: response.message || "Dusun berhasil dihapus." });
+            setRefreshToken((token) => token + 1);
+        } catch {
+            setFeedback({ type: "error", text: "Gagal menghapus data dusun." });
+        } finally {
+            setBusyHamletId(null);
+        }
     };
 
-    const changeVillage = (option: RegionOption) => {
-        setVillageValue(option);
-        setData("village_code", option.code);
-        // Nama area boleh khusus (mis. kawasan industri). Bila masih kosong,
-        // isi dengan nama desa agar Admin tidak mengetik ulang.
-        if (!data.area_name.trim()) setData("area_name", option.name);
+    /* ---------------------------------------------------------------- */
+    /* Cakupan layanan desa terpilih                                    */
+    /* ---------------------------------------------------------------- */
+
+    const villageContext = useMemo(() => {
+        if (!hierarchy || hierarchy.level !== "village") return null;
+        const byLevel = Object.fromEntries(hierarchy.breadcrumb.map((crumb) => [crumb.level, crumb.code]));
+        return {
+            province_code: byLevel.province ?? "",
+            regency_code: byLevel.regency ?? "",
+            district_code: byLevel.district ?? "",
+            village_code: hierarchy.code,
+            name: hierarchy.region.name,
+        };
+    }, [hierarchy]);
+
+    useEffect(() => {
+        if (editingCoverage || !villageContext) return;
+        setData("province_code", villageContext.province_code);
+        setData("regency_code", villageContext.regency_code);
+        setData("district_code", villageContext.district_code);
+        setData("village_code", villageContext.village_code);
+        setData("area_name", villageContext.name);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [villageContext?.village_code]);
+
+    const openCoverageForm = () => {
+        if (coverageFormOpen && !editingCoverage) {
+            setCoverageFormOpen(false);
+            return;
+        }
+        setEditingCoverage(null);
+        reset();
+        if (villageContext) {
+            setData("province_code", villageContext.province_code);
+            setData("regency_code", villageContext.regency_code);
+            setData("district_code", villageContext.district_code);
+            setData("village_code", villageContext.village_code);
+            setData("area_name", villageContext.name);
+        }
+        setCoverageFormOpen(true);
     };
 
-    const clearRegionValues = () => {
-        setProvinceValue(null);
-        setRegencyValue(null);
-        setDistrictValue(null);
-        setVillageValue(null);
-        setRegencyOptions(null);
-        setDistrictOptions(null);
-        setVillageOptions(null);
-    };
-
-    const openEdit = (item: CoverageItem) => {
-        setEditing(item);
+    const openEditCoverage = (item: CoverageItem) => {
+        setEditingCoverage(item);
+        setCoverageFormOpen(true);
         setData({
             area_name: item.area_name,
             province_code: item.province_code || "",
@@ -233,45 +814,29 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
             notes: item.notes || "",
             is_active: item.is_active,
         });
-
-        // Prefill: data baru punya kode — tampilkan langsung; data lama tanpa
-        // kode dicocokkan by-name terhadap daftar provinsi (best-effort),
-        // kota & kecamatan diminta dipilih ulang bila tidak cocok.
-        setProvinceValue(item.province_code ? { code: item.province_code, name: item.province || "" } : null);
-        setRegencyValue(item.regency_code ? { code: item.regency_code, name: item.city || "" } : null);
-        setDistrictValue(item.district_code ? { code: item.district_code, name: item.district || "" } : null);
-        setVillageValue(item.village_code ? { code: item.village_code, name: item.village?.name || item.area_name } : null);
-        legacyMatch.current = item.province_code ? null : item;
     };
 
-    // Best-effort matching nama provinsi untuk data lama tanpa kode.
-    useEffect(() => {
-        if (!legacyMatch.current || !provinceOptions) return;
-        const item = legacyMatch.current;
-        legacyMatch.current = null;
-        const term = (item.province || "").trim().toLowerCase();
-        const found = provinceOptions.find((o) => o.name.toLowerCase() === term);
-        if (found) {
-            setProvinceValue(found);
-            setData("province_code", found.code);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [provinceOptions]);
-
-    const cancelEdit = () => {
-        setEditing(null);
-        clearRegionValues();
+    const cancelEditCoverage = () => {
+        setEditingCoverage(null);
+        setCoverageFormOpen(false);
         reset();
+        if (villageContext) {
+            setData("province_code", villageContext.province_code);
+            setData("regency_code", villageContext.regency_code);
+            setData("district_code", villageContext.district_code);
+            setData("village_code", villageContext.village_code);
+            setData("area_name", villageContext.name);
+        }
     };
 
-    const submit = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (editing) {
-            put(route("admin.coverages.update", editing.id), {
+    const submitCoverage = (event: React.FormEvent) => {
+        event.preventDefault();
+        if (editingCoverage) {
+            put(route("admin.coverages.update", editingCoverage.id), {
                 preserveScroll: true,
                 onSuccess: () => {
-                    setEditing(null);
-                    clearRegionValues();
+                    setEditingCoverage(null);
+                    setCoverageFormOpen(false);
                     reset();
                 },
             });
@@ -279,394 +844,951 @@ export default function CoveragesIndex({ coverages, services, filters }: PagePro
             post(route("admin.coverages.store"), {
                 preserveScroll: true,
                 onSuccess: () => {
-                    clearRegionValues();
+                    setCoverageFormOpen(false);
                     reset();
                 },
             });
         }
     };
 
-    const handleSearch = (e: React.FormEvent) => {
-        e.preventDefault();
-        router.get(
-            route("admin.coverages.index"),
-            { q: searchQuery, status: filters.status },
-            { preserveState: true, replace: true }
-        );
+    const selectHamlet = (hamlet: HamletItem) => {
+        setSelectedHamletId(hamlet.id);
+        if (hamlet.has_coordinates) setFocusedHamletId(hamlet.id);
     };
 
-    const handleFilterStatus = (status: string) => {
-        router.get(
-            route("admin.coverages.index"),
-            { q: searchQuery, status: status || undefined },
-            { preserveState: true, replace: true }
-        );
+    const clearTarget = () => {
+        setTarget(null);
+        setQuery("");
+        setResetViewKey((key) => key + 1);
     };
 
-    const getStatusBadge = (status: string) => {
-        switch (status) {
-            case "available":
-                return (
-                    <span className="badge badge-success">
-                        <ShieldCheck className="h-3 w-3" />
-                        Tersedia
-                    </span>
-                );
-            case "development":
-                return (
-                    <span className="badge badge-warning">
-                        <Clock className="h-3 w-3" />
-                        Pengembangan
-                    </span>
-                );
-            case "unavailable":
-                return (
-                    <span className="badge badge-danger">
-                        <AlertTriangle className="h-3 w-3" />
-                        Belum Tersedia
-                    </span>
-                );
-            default:
-                return null;
-        }
-    };
+    const targetLabel = target ? LEVEL_LABEL[target.level] : "Wilayah";
 
     return (
-        <AdminLayout title="Cakupan Wilayah Layanan">
+        <AdminLayout title="Cakupan Wilayah">
             <Head title="Cakupan Wilayah | NDS Admin" />
 
-            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h1 className="text-xl font-bold text-navy sm:text-2xl">Cakupan Wilayah Layanan</h1>
-                    <p className="mt-1 text-xs text-body-text">
-                        Kelola data verifikasi ketersediaan jaringan dan jangkauan layanan NDS untuk fitur Cek Jangkauan.
+                    <h1 className="text-xl font-semibold text-navy sm:text-2xl">Cakupan Wilayah Layanan</h1>
+                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-body-text sm:text-sm">
+                        Pilih wilayah lewat pencarian atau klik area pada peta. Status jangkauan, dusun, dan
+                        cakupan layanan muncul untuk wilayah yang sedang dibuka.
                     </p>
                 </div>
+
+                {target && (
+                    <button
+                        type="button"
+                        onClick={clearTarget}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-soft bg-white px-3 py-2 text-xs font-semibold text-body-text transition-colors hover:bg-[#F6F8FC] hover:text-navy"
+                    >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        Kosongkan pilihan
+                    </button>
+                )}
             </div>
 
-            {/* Filter & Pencarian */}
-            <div className="mb-6 rounded-2xl border border-border-soft bg-white p-4 shadow-subtle">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <form onSubmit={handleSearch} className="relative w-full sm:max-w-md">
-                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
-                        <label htmlFor="coverage-search" className="sr-only">
-                            Cari nama area, kota, atau kecamatan
-                        </label>
-                        <input
-                            id="coverage-search"
-                            type="search"
-                            placeholder="Cari nama area, kota, atau kecamatan..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="input pl-10"
-                        />
-                    </form>
-
-                    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status ketersediaan">
-                        <button
-                            type="button"
-                            onClick={() => handleFilterStatus("")}
-                            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                                !filters.status ? "bg-navy text-white" : "bg-white text-navy border border-border-soft hover:bg-navy/5"
-                            }`}
-                        >
-                            Semua Status
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleFilterStatus("available")}
-                            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                                filters.status === "available" ? "bg-navy text-white" : "bg-white text-navy border border-border-soft hover:bg-navy/5"
-                            }`}
-                        >
-                            Tersedia
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleFilterStatus("development")}
-                            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                                filters.status === "development" ? "bg-navy text-white" : "bg-white text-navy border border-border-soft hover:bg-navy/5"
-                            }`}
-                        >
-                            Pengembangan
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleFilterStatus("unavailable")}
-                            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                                filters.status === "unavailable" ? "bg-navy text-white" : "bg-white text-navy border border-border-soft hover:bg-navy/5"
-                            }`}
-                        >
-                            Belum Tersedia
-                        </button>
-                    </div>
+            {feedback && (
+                <div
+                    role="status"
+                    className={`mb-4 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
+                        feedback.type === "success"
+                            ? "border-success-border bg-success-bg text-success-fg"
+                            : "border-danger-border bg-danger-bg text-danger-fg"
+                    }`}
+                >
+                    <span>{feedback.text}</span>
+                    <button
+                        type="button"
+                        onClick={() => setFeedback(null)}
+                        aria-label="Tutup pesan"
+                        className="cursor-pointer rounded p-1 hover:bg-black/5"
+                    >
+                        <X className="h-4 w-4" />
+                    </button>
                 </div>
-            </div>
+            )}
 
-            <div className="grid gap-6 lg:grid-cols-3">
-                {/* Table Section */}
-                <div className="lg:col-span-2">
-                    <div className="table-wrapper">
-                        <table className="table-modern">
-                            <thead>
-                                <tr>
-                                    <th>Wilayah & Kota</th>
-                                    <th>Layanan Terverifikasi</th>
-                                    <th>Status</th>
-                                    <th className="text-right">Tindakan</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {coverages.data.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={4} className="py-12 text-center text-body-text">
-                                            <div className="flex flex-col items-center justify-center">
-                                                <MapPin className="h-6 w-6 text-slate" />
-                                                <p className="mt-2 text-sm font-semibold text-navy">Belum ada data cakupan wilayah</p>
-                                                <p className="text-xs text-body-text">Tambahkan data melalui formulir di samping.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    coverages.data.map((item) => (
-                                        <tr key={item.id}>
-                                            <td>
-                                                <p className="flex flex-wrap items-center gap-1.5 font-semibold text-navy">
-                                                    {item.area_name}
-                                                    {!item.village_code && (
-                                                        <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-navy">
-                                                            Belum dipetakan
-                                                        </span>
-                                                    )}
-                                                </p>
-                                                <p className="text-xs text-body-text">
-                                                    {item.village ? `${item.village.name}, ` : ""}
-                                                    {item.district ? `${item.district}, ` : ""}
-                                                    <span className="font-medium text-navy/90">{item.city}</span>
-                                                    {item.province ? ` (${item.province})` : ""}
-                                                </p>
-                                                {item.notes && (
-                                                    <p className="mt-1 text-xs text-body-text/80 line-clamp-1 italic">
-                                                        "{item.notes}"
-                                                    </p>
-                                                )}
-                                            </td>
-                                            <td>
-                                                <span className="text-xs font-medium text-navy">
-                                                    {item.service?.name || item.service_name || "Semua Layanan NDS"}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                {getStatusBadge(item.status)}
-                                                {!item.is_active && (
-                                                    <span className="ml-1.5 inline-flex items-center rounded-full bg-surface-muted px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-body-text">
-                                                        Nonaktif
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td>
-                                                <div className="flex items-center justify-end gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openEdit(item)}
-                                                        className="inline-flex items-center gap-1 rounded-lg border border-border-soft bg-white px-2.5 py-1.5 text-xs font-semibold text-navy hover:bg-navy/5 transition-colors"
-                                                    >
-                                                        <Pencil className="h-3.5 w-3.5" />
-                                                        <span>Edit</span>
-                                                    </button>
-                                                    <DeleteButton
-                                                        action={route("admin.coverages.destroy", item.id)}
-                                                        label={`cakupan wilayah "${item.area_name}"`}
-                                                    />
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+            <div
+                className={
+                    target
+                        ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start"
+                        : "grid gap-4"
+                }
+            >
+                {/* Peta: fokus utama halaman */}
+                <div className="relative isolate z-0 h-[62svh] min-h-[420px] overflow-hidden rounded-xl border border-border-soft bg-[#F6F8FC] xl:h-[calc(100vh-13rem)] xl:min-h-[560px]">
+                    <CoverageHierarchyMap
+                        data={hierarchy}
+                        className="h-full w-full"
+                        pendingCoordinate={hamletFormOpen && hierarchy?.level === "village" ? draftCoordinate : null}
+                        pendingOutsideBoundary={draftOutsideBoundary}
+                        onMapClick={handleMapClick}
+                        onDrillDown={(next) => setTarget(next)}
+                        onSelectHamlet={(hamletId) => {
+                            const found = hamlets.find((hamlet) => hamlet.id === hamletId);
+                            if (found) startEditHamlet(found);
+                        }}
+                        focusedHamletId={focusedHamletId}
+                        selectedHamletId={selectedHamletId}
+                        resetViewKey={resetViewKey}
+                    />
 
-                    <div className="mt-4">
-                        <Pagination
-                            meta={{
-                                current_page: coverages.current_page,
-                                last_page: coverages.last_page,
-                                total: coverages.total,
-                                from: coverages.from,
-                                to: coverages.to,
-                            }}
-                        />
-                    </div>
-                </div>
+                    {/* Pencarian wilayah tunggal di atas peta */}
+                    <div className="absolute inset-x-3 top-3 right-3 z-[900] sm:right-auto sm:w-[360px]">
+                        <div className="relative">
+                            <label htmlFor="region-search" className="sr-only">
+                                Cari wilayah
+                            </label>
+                            <Search
+                                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate"
+                                aria-hidden="true"
+                            />
+                            <input
+                                id="region-search"
+                                type="search"
+                                autoComplete="off"
+                                placeholder="Cari provinsi, kecamatan, desa, atau dusun"
+                                value={query}
+                                onChange={(event) => {
+                                    setQuery(event.target.value);
+                                    setSearchOpen(true);
+                                }}
+                                onFocus={() => setSearchOpen(true)}
+                                onBlur={() => window.setTimeout(() => setSearchOpen(false), 150)}
+                                aria-expanded={searchOpen}
+                                aria-controls="region-search-results"
+                                className="input h-11 bg-white pl-9 pr-9 text-sm shadow-subtle"
+                            />
+                            {searching && (
+                                <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate" />
+                            )}
 
-                {/* Form Section */}
-                <div className="lg:col-span-1">
-                    <div className="rounded-2xl border border-border-soft bg-white p-6 shadow-subtle">
-                        <div className="mb-5 flex items-center justify-between border-b border-border-soft pb-4">
-                            <h2 className="text-sm font-bold text-navy">
-                                {editing ? "Edit Cakupan Wilayah" : "Tambah Cakupan Wilayah"}
-                            </h2>
-                            {editing && (
-                                <button
-                                    type="button"
-                                    onClick={cancelEdit}
-                                    className="inline-flex items-center gap-1 text-xs text-body-text hover:text-navy"
+                            {searchOpen && query.trim().length >= 2 && (
+                                <div
+                                    id="region-search-results"
+                                    className="absolute z-[950] mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-border-soft bg-white py-1 shadow-lg"
                                 >
-                                    <X className="h-3.5 w-3.5" />
-                                    <span>Batal</span>
-                                </button>
+                                    {suggestions.length === 0 ? (
+                                        <p className="px-3 py-2 text-xs text-body-text">
+                                            {searching ? "Mencari wilayah..." : "Wilayah tidak ditemukan."}
+                                        </p>
+                                    ) : (
+                                        suggestions.map((suggestion, index) => (
+                                            <button
+                                                key={`${suggestion.level}:${suggestion.code}:${suggestion.hamlet_id ?? index}`}
+                                                type="button"
+                                                onMouseDown={(event) => event.preventDefault()}
+                                                onClick={() => chooseSuggestion(suggestion)}
+                                                className="flex w-full cursor-pointer items-start justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-[#F6F8FC]"
+                                            >
+                                                <span className="min-w-0">
+                                                    <span className="block truncate text-xs font-semibold text-navy">
+                                                        {suggestion.label}
+                                                    </span>
+                                                    <span className="block truncate text-[11px] text-body-text">
+                                                        {[suggestion.district, suggestion.city, suggestion.province]
+                                                            .filter(Boolean)
+                                                            .join(", ") || "Indonesia"}
+                                                    </span>
+                                                </span>
+                                                <span className="shrink-0 rounded border border-border-soft bg-[#F6F8FC] px-1.5 py-0.5 text-[10px] font-semibold text-slate">
+                                                    {suggestion.level ? LEVEL_LABEL[suggestion.level] : "Area"}
+                                                </span>
+                                            </button>
+                                        ))
+                                    )}
+                                </div>
                             )}
                         </div>
 
-                        <form onSubmit={submit} className="space-y-4">
-                            <div>
-                                <label className="label">
-                                    Nama Area / Kawasan <span className="text-crimson">*</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    required
-                                    placeholder="Contoh: SCBD & Sudirman / Kawasan Industri MM2100"
-                                    value={data.area_name}
-                                    onChange={(e) => setData("area_name", e.target.value)}
-                                    className="input text-sm"
-                                />
-                                {errors.area_name && <p className="form-error">{errors.area_name}</p>}
-                            </div>
-
-                            <RegionCombobox
-                                label="Provinsi"
-                                placeholder="Pilih provinsi"
-                                options={provinceOptions}
-                                loading={provinceOptions === null}
-                                error={errors.province_code}
-                                requiredMark
-                                value={provinceValue}
-                                onSelect={changeProvince}
-                            />
-
-                            <RegionCombobox
-                                label="Kota / Kabupaten"
-                                placeholder="Pilih kota/kabupaten"
-                                disabledPlaceholder="Pilih provinsi dulu"
-                                options={regencyOptions}
-                                loading={loadingRegencies}
-                                error={errors.regency_code}
-                                disabled={!data.province_code}
-                                requiredMark
-                                value={regencyValue}
-                                onSelect={changeRegency}
-                            />
-
-                            <RegionCombobox
-                                label="Kecamatan"
-                                placeholder="Pilih kecamatan"
-                                disabledPlaceholder="Pilih kota/kabupaten dulu"
-                                options={districtOptions}
-                                loading={loadingDistricts}
-                                error={errors.district_code}
-                                disabled={!data.regency_code}
-                                requiredMark
-                                value={districtValue}
-                                onSelect={changeDistrict}
-                            />
-
-                            <RegionCombobox
-                                label="Desa / Kelurahan"
-                                placeholder="Pilih desa/kelurahan"
-                                disabledPlaceholder="Pilih kecamatan dulu"
-                                options={villageOptions}
-                                loading={loadingVillages}
-                                error={errors.village_code}
-                                disabled={!data.district_code}
-                                requiredMark
-                                value={villageValue}
-                                onSelect={changeVillage}
-                            />
-
-                            <div>
-                                <label className="label">Layanan Terkait</label>
-                                <select
-                                    value={data.service_id}
-                                    onChange={(e) => {
-                                        const selectedId = e.target.value;
-                                        setData("service_id", selectedId);
-                                        const found = services.find((s) => String(s.id) === selectedId);
-                                        if (found) {
-                                            setData("service_name", found.name);
-                                        }
-                                    }}
-                                    className="input text-sm"
-                                >
-                                    <option value="">Semua Layanan NDS</option>
-                                    {services.map((svc) => (
-                                        <option key={svc.id} value={svc.id}>
-                                            {svc.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="label">
-                                    Status Ketersediaan <span className="text-crimson">*</span>
-                                </label>
-                                <select
-                                    value={data.status}
-                                    onChange={(e) => setData("status", e.target.value as any)}
-                                    className="input text-sm font-semibold"
-                                >
-                                    <option value="available">Tersedia (Ready for deployment)</option>
-                                    <option value="development">Dalam Pengembangan (Under expansion)</option>
-                                    <option value="unavailable">Belum Tersedia (Requires special survey)</option>
-                                </select>
-                                {errors.status && <p className="form-error">{errors.status}</p>}
-                            </div>
-
-                            <div>
-                                <label className="label">Catatan Teknis / Informasi Cakupan</label>
-                                <textarea
-                                    rows={3}
-                                    placeholder="Contoh: Jalur fiber optic siap sambung, dukungan teknis onsite 24 jam."
-                                    value={data.notes}
-                                    onChange={(e) => setData("notes", e.target.value)}
-                                    className="input text-sm"
-                                />
-                            </div>
-
-                            <label className="flex items-center gap-2 text-xs font-semibold text-navy cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={data.is_active}
-                                    onChange={(e) => setData("is_active", e.target.checked)}
-                                    className="h-4 w-4 rounded text-tech-blue focus:ring-primary"
-                                />
-                                <span>Aktif (dipakai pada Cek Jangkauan di Beranda)</span>
-                            </label>
-
-                            <div className="pt-2">
-                                <button
-                                    type="submit"
-                                    disabled={processing || !data.province_code || !data.regency_code || !data.district_code || !data.village_code}
-                                    className="btn-primary w-full justify-center text-sm py-2.5"
-                                >
-                                    {editing ? (
-                                        <>
-                                            <Check className="h-4 w-4 mr-1.5" />
-                                            Simpan Perubahan
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Plus className="h-4 w-4 mr-1.5" />
-                                            Tambah Wilayah
-                                        </>
-                                    )}
-                                </button>
-                            </div>
-                        </form>
+                        {target && (
+                            <p className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-border-soft bg-white/95 px-2 py-1 text-[11px] font-medium text-body-text shadow-subtle">
+                                <MapPin className="h-3 w-3 text-slate" aria-hidden="true" />
+                                <span className="text-navy">{targetLabel}</span>
+                                <span className="tabular-nums text-slate">{target.code}</span>
+                            </p>
+                        )}
                     </div>
+
+                    {/* Legenda status */}
+                    {hierarchy && (
+                        <div className="pointer-events-none absolute right-3 top-3 z-[500] hidden rounded-lg border border-border-soft bg-white/95 px-3 py-2 text-[10px] text-body-text shadow-subtle sm:block">
+                            <div className="flex flex-wrap gap-x-3 gap-y-1">
+                                <span className="inline-flex items-center gap-1">
+                                    <i className="h-2 w-2 rounded-full bg-[#22C55E]" /> Terjangkau
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                    <i className="h-2 w-2 rounded-full bg-[#EF4444]" /> Belum
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                    <i className="h-2 w-2 rounded-full bg-[#F59E0B]" /> Sebagian
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                    <i className="h-2 w-2 rounded-full bg-[#94A3B8]" /> Belum diatur
+                                </span>
+                            </div>
+                            <p className="mt-1 text-[9px] text-slate">Batas: BIG · © OpenStreetMap</p>
+                        </div>
+                    )}
+
+                    {/* Breadcrumb wilayah */}
+                    {hierarchy && (
+                        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[500] flex justify-start">
+                            <nav
+                                aria-label="Breadcrumb wilayah"
+                                className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border-soft bg-white/95 px-2 py-1.5 text-[11px] text-body-text shadow-subtle"
+                            >
+                                {hierarchy.breadcrumb.map((crumb, index) => (
+                                    <span
+                                        key={`${crumb.level}:${crumb.code}`}
+                                        className="inline-flex shrink-0 items-center gap-0.5"
+                                    >
+                                        {index > 0 && (
+                                            <ChevronRight className="h-3 w-3 text-slate" aria-hidden="true" />
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setTarget({ level: crumb.level, code: crumb.code })
+                                            }
+                                            className={`cursor-pointer rounded px-1 py-0.5 transition-colors hover:bg-[#F6F8FC] ${
+                                                index === hierarchy.breadcrumb.length - 1
+                                                    ? "font-semibold text-navy"
+                                                    : ""
+                                            }`}
+                                        >
+                                            {crumb.name}
+                                        </button>
+                                    </span>
+                                ))}
+                            </nav>
+                        </div>
+                    )}
+
+                    {hierarchyLoading && (
+                        <div className="pointer-events-none absolute left-1/2 top-16 z-[500] -translate-x-1/2 rounded-full border border-border-soft bg-white/95 px-3 py-1 text-[11px] font-medium text-body-text shadow-subtle">
+                            Memuat wilayah...
+                        </div>
+                    )}
+
+                    {/* Keadaan awal sebelum wilayah dipilih */}
+                    {!target && (
+                        <div className="pointer-events-none absolute inset-0 z-[400] flex items-center justify-center p-6">
+                            <div className="pointer-events-auto max-w-sm rounded-xl border border-border-soft bg-white/95 p-5 text-center shadow-subtle">
+                                <MapPin className="mx-auto h-5 w-5 text-slate" aria-hidden="true" />
+                                <p className="mt-2 text-sm font-semibold text-navy">Pilih wilayah</p>
+                                <p className="mt-1 text-xs leading-relaxed text-body-text">
+                                    Cari wilayah di atas atau klik area pada peta. Pengaturan muncul setelah
+                                    wilayah dibuka.
+                                </p>
+                            </div>
+                        </div>
+                    )}
+
+                    {hierarchyError && (
+                        <div className="absolute inset-x-3 bottom-14 z-[500] rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger-fg shadow-subtle">
+                            {hierarchyError}
+                            <button
+                                type="button"
+                                onClick={() => setRefreshToken((token) => token + 1)}
+                                className="ml-2 cursor-pointer font-semibold underline underline-offset-2"
+                            >
+                                Coba lagi
+                            </button>
+                        </div>
+                    )}
                 </div>
+
+                {/* Panel kontekstual wilayah terpilih */}
+                {target && (
+                    <aside className="xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+                        <div className="rounded-xl border border-border-soft bg-white shadow-subtle">
+                            {!hierarchy ? (
+                                <div className="flex items-center gap-2 px-4 py-5 text-xs text-body-text">
+                                    <Loader2 className="h-4 w-4 animate-spin text-tech-blue" aria-hidden="true" />
+                                    Memuat pengaturan wilayah...
+                                </div>
+                            ) : (
+                                <>
+                                    <header className="px-4 py-4">
+                                        <p className="text-[11px] font-medium text-slate">
+                                            {LEVEL_LABEL[hierarchy.level]}
+                                            <span className="ml-1.5 tabular-nums">{hierarchy.code}</span>
+                                        </p>
+                                        <div className="mt-0.5 flex items-start justify-between gap-2">
+                                            <h2 className="text-base font-semibold leading-snug text-navy">
+                                                {hierarchy.region.name}
+                                            </h2>
+                                            <span
+                                                className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${TONE_BADGE[hierarchy.status_meta.tone]}`}
+                                            >
+                                                {hierarchy.status_meta.label}
+                                            </span>
+                                        </div>
+                                    </header>
+
+                                    {/* Status jangkauan wilayah */}
+                                    <section className="border-t border-border-soft px-4 py-4">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-navy">
+                                                <ShieldCheck className="h-3.5 w-3.5 text-slate" aria-hidden="true" />
+                                                Status jangkauan
+                                            </h3>
+                                            <span className="text-[10px] text-slate">
+                                                {hierarchy.policy.inherited ? "Diwarisi dari induk" : "Pengaturan langsung"}
+                                            </span>
+                                        </div>
+
+                                        <div
+                                            className="mt-2 grid grid-cols-3 gap-1.5"
+                                            role="group"
+                                            aria-label="Pilih status jangkauan"
+                                        >
+                                            {STATUS_OPTIONS.map((option) => {
+                                                const active = draftStatus === option.value;
+                                                return (
+                                                    <button
+                                                        key={option.label}
+                                                        type="button"
+                                                        disabled={savingPolicy}
+                                                        aria-pressed={active}
+                                                        onClick={() => {
+                                                            setDraftStatus(option.value);
+                                                            setPolicyMessage(null);
+                                                        }}
+                                                        className={`cursor-pointer rounded-lg border px-2 py-2 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                                                            active
+                                                                ? option.activeClass
+                                                                : "border-border-soft bg-white text-body-text hover:bg-[#F6F8FC]"
+                                                        }`}
+                                                    >
+                                                        {option.label}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+
+                                        <textarea
+                                            value={draftNotes}
+                                            onChange={(event) => setDraftNotes(event.target.value)}
+                                            rows={2}
+                                            maxLength={500}
+                                            placeholder="Catatan status (opsional)"
+                                            className="input mt-2 resize-none text-xs"
+                                        />
+
+                                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                            <button
+                                                type="button"
+                                                disabled={savingPolicy}
+                                                onClick={() => void savePolicy()}
+                                                className="btn-primary min-h-9 px-3 py-1.5 text-xs"
+                                            >
+                                                {savingPolicy ? (
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                                ) : (
+                                                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                                )}
+                                                Simpan status
+                                            </button>
+                                            {policyMessage && (
+                                                <span className="text-[11px] text-success-fg">{policyMessage}</span>
+                                            )}
+                                        </div>
+
+                                        {!hierarchy.boundary.available && (
+                                            <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-warning-border bg-warning-bg px-2.5 py-2 text-[10px] leading-relaxed text-warning-fg">
+                                                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                                                <span>{hierarchy.boundary.message}</span>
+                                            </p>
+                                        )}
+                                    </section>
+
+                                    {/* Pengelolaan dusun: hanya untuk desa */}
+                                    {hierarchy.level === "village" && (
+                                        <section className="border-t border-border-soft px-4 py-4">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2">
+                                                    <h3 className="text-xs font-semibold text-navy">Dusun</h3>
+                                                    <span className="text-[10px] tabular-nums text-slate">
+                                                        {loadingHamlets ? "..." : hamlets.length}
+                                                    </span>
+                                                    {hamletSummary && (
+                                                        <span
+                                                            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${overallBadgeClass(hamletSummary.overall_status)}`}
+                                                        >
+                                                            {hamletSummary.overall_label}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={startAddHamlet}
+                                                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-soft bg-white px-2.5 py-1.5 text-[11px] font-semibold text-navy transition-colors hover:bg-[#F6F8FC]"
+                                                >
+                                                    <Plus className="h-3 w-3" aria-hidden="true" />
+                                                    {hamletFormOpen && !editingHamlet ? "Tutup" : "Tambah"}
+                                                </button>
+                                            </div>
+
+                                            {loadingHamlets ? (
+                                                <p className="mt-2 flex items-center gap-1.5 text-[11px] text-body-text">
+                                                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                                                    Memuat dusun...
+                                                </p>
+                                            ) : hamlets.length === 0 ? (
+                                                <p className="mt-2 text-[11px] leading-relaxed text-body-text">
+                                                    Belum ada dusun. Klik peta untuk menaruh titik, lalu isi namanya.
+                                                </p>
+                                            ) : (
+                                                <ul className="mt-2 max-h-64 divide-y divide-border-soft overflow-y-auto rounded-lg border border-border-soft">
+                                                    {hamlets.map((hamlet) => {
+                                                        const active = selectedHamletId === hamlet.id;
+                                                        const busy = busyHamletId === hamlet.id;
+                                                        return (
+                                                            <li
+                                                                key={hamlet.id}
+                                                                className={`flex items-center gap-1.5 px-2 py-1.5 ${
+                                                                    active ? "bg-[#F6F8FC]" : ""
+                                                                }`}
+                                                            >
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => selectHamlet(hamlet)}
+                                                                    className={`min-w-0 flex-1 text-left ${
+                                                                        hamlet.has_coordinates
+                                                                            ? "cursor-pointer"
+                                                                            : "cursor-default"
+                                                                    }`}
+                                                                >
+                                                                    <span className="block truncate text-xs font-semibold text-navy">
+                                                                        {hamlet.name}
+                                                                    </span>
+                                                                    <span className="block truncate text-[10px] tabular-nums text-slate">
+                                                                        {hamlet.has_coordinates &&
+                                                                        hamlet.latitude !== null &&
+                                                                        hamlet.longitude !== null
+                                                                            ? `${hamlet.latitude.toFixed(5)}, ${hamlet.longitude.toFixed(5)}`
+                                                                            : "Tanpa koordinat"}
+                                                                        {!hamlet.is_active ? " · nonaktif" : ""}
+                                                                    </span>
+                                                                </button>
+
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={busy}
+                                                                    onClick={() => void toggleHamletStatus(hamlet)}
+                                                                    title="Ubah status jangkauan dusun"
+                                                                    className={`shrink-0 cursor-pointer rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition-colors disabled:opacity-60 ${
+                                                                        hamlet.is_reachable
+                                                                            ? "border-success-border bg-success-bg text-success-fg"
+                                                                            : "border-danger-border bg-danger-bg text-danger-fg"
+                                                                    }`}
+                                                                >
+                                                                    {hamlet.is_reachable ? "Terjangkau" : "Belum"}
+                                                                </button>
+
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => startEditHamlet(hamlet)}
+                                                                    aria-label={`Edit dusun ${hamlet.name}`}
+                                                                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-soft text-body-text transition-colors hover:bg-white hover:text-navy"
+                                                                >
+                                                                    <Pencil className="h-3 w-3" aria-hidden="true" />
+                                                                </button>
+
+                                                                {confirmDeleteId === hamlet.id ? (
+                                                                    <span className="flex shrink-0 items-center gap-1">
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={busy}
+                                                                            onClick={() => void deleteHamlet(hamlet)}
+                                                                            className="cursor-pointer rounded-md bg-crimson px-1.5 py-0.5 text-[10px] font-semibold text-white disabled:opacity-60"
+                                                                        >
+                                                                            Hapus
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setConfirmDeleteId(null)}
+                                                                            aria-label="Batal hapus dusun"
+                                                                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-body-text hover:text-navy"
+                                                                        >
+                                                                            <X className="h-3 w-3" aria-hidden="true" />
+                                                                        </button>
+                                                                    </span>
+                                                                ) : (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setConfirmDeleteId(hamlet.id)}
+                                                                        aria-label={`Hapus dusun ${hamlet.name}`}
+                                                                        className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-soft text-body-text transition-colors hover:border-danger-border hover:text-danger-fg"
+                                                                    >
+                                                                        <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                                                    </button>
+                                                                )}
+                                                            </li>
+                                                        );
+                                                    })}
+                                                </ul>
+                                            )}
+
+                                            {hamletFormOpen && (
+                                                <form
+                                                    onSubmit={submitHamlet}
+                                                    className="mt-3 space-y-3 rounded-lg border border-border-soft bg-[#F9FBFE] p-3"
+                                                >
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <h4 className="text-xs font-semibold text-navy">
+                                                            {editingHamlet
+                                                                ? `Edit dusun: ${editingHamlet.name}`
+                                                                : "Dusun baru"}
+                                                        </h4>
+                                                        <button
+                                                            type="button"
+                                                            onClick={cancelEditHamlet}
+                                                            className="cursor-pointer text-[11px] font-medium text-body-text hover:text-navy"
+                                                        >
+                                                            Batal
+                                                        </button>
+                                                    </div>
+
+                                                    <div>
+                                                        <label htmlFor="hamlet-name" className="label text-xs">
+                                                            Nama dusun
+                                                        </label>
+                                                        <input
+                                                            id="hamlet-name"
+                                                            type="text"
+                                                            required
+                                                            placeholder="Contoh: Dusun I"
+                                                            value={form.name}
+                                                            onChange={(event) =>
+                                                                setForm((prev) => ({ ...prev, name: event.target.value }))
+                                                            }
+                                                            className="input text-xs"
+                                                        />
+                                                        {formErrors.name && <p className="form-error">{formErrors.name}</p>}
+
+                                                        {reverseLookup.status === "detected" && reverseLookup.result?.name && (
+                                                            <p className="mt-1 text-[10px] leading-relaxed text-body-text">
+                                                                Nama dari OpenStreetMap
+                                                                {reverseLookup.result.matchLabel
+                                                                    ? ` (${reverseLookup.result.matchLabel})`
+                                                                    : ""}
+                                                                . Periksa kembali.
+                                                            </p>
+                                                        )}
+                                                        {reverseLookup.status === "suggestion" &&
+                                                            reverseLookup.result?.suggestion && (
+                                                                <p className="mt-1 text-[10px] leading-relaxed text-body-text">
+                                                                    Saran area:{" "}
+                                                                    {reverseLookup.result.suggestionContext ??
+                                                                        reverseLookup.result.suggestion}
+                                                                    {" · "}
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            autoFilledNameRef.current = null;
+                                                                            setForm((prev) => ({
+                                                                                ...prev,
+                                                                                name: reverseLookup.result?.suggestion ?? "",
+                                                                            }));
+                                                                        }}
+                                                                        className="cursor-pointer font-semibold text-tech-blue underline underline-offset-2"
+                                                                    >
+                                                                        pakai nama ini
+                                                                    </button>
+                                                                </p>
+                                                            )}
+                                                        {reverseLookup.status === "empty" && (
+                                                            <p className="mt-1 text-[10px] text-body-text">
+                                                                {reverseLookup.result?.message ||
+                                                                    "Nama wilayah tidak ditemukan. Isi manual."}
+                                                            </p>
+                                                        )}
+                                                        {reverseLookup.status === "loading" && (
+                                                            <p className="mt-1 flex items-center gap-1 text-[10px] text-body-text">
+                                                                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                                                                Mencari nama wilayah...
+                                                            </p>
+                                                        )}
+                                                        {(reverseLookup.status === "error" ||
+                                                            reverseLookup.status === "throttled") && (
+                                                            <p className="mt-1 text-[10px] text-crimson">
+                                                                {reverseLookup.status === "throttled"
+                                                                    ? reverseLookup.result?.message ||
+                                                                      "Pencarian nama dibatasi sementara."
+                                                                    : "Pencarian nama gagal. Isi nama manual."}
+                                                            </p>
+                                                        )}
+                                                    </div>
+
+                                                    <div>
+                                                        <label htmlFor="hamlet-status" className="label text-xs">
+                                                            Status jangkauan
+                                                        </label>
+                                                        <select
+                                                            id="hamlet-status"
+                                                            value={form.status}
+                                                            onChange={(event) =>
+                                                                setForm((prev) => ({
+                                                                    ...prev,
+                                                                    status: event.target.value as HamletFormState["status"],
+                                                                }))
+                                                            }
+                                                            className="input text-xs"
+                                                        >
+                                                            <option value="reachable">Terjangkau</option>
+                                                            <option value="not_reachable">Belum terjangkau</option>
+                                                            <option value="inherit">Ikuti status desa</option>
+                                                        </select>
+                                                        {formErrors.status && (
+                                                            <p className="form-error">{formErrors.status}</p>
+                                                        )}
+                                                    </div>
+
+                                                    <div>
+                                                        <div className="mb-1 flex items-center justify-between gap-2">
+                                                            <span className="text-xs font-semibold text-navy">
+                                                                Koordinat marker
+                                                            </span>
+                                                            {(form.latitude || form.longitude) && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setForm((prev) => ({
+                                                                            ...prev,
+                                                                            latitude: "",
+                                                                            longitude: "",
+                                                                        }));
+                                                                        resetReverseLookup();
+                                                                    }}
+                                                                    className="cursor-pointer text-[10px] font-medium text-body-text hover:text-danger-fg"
+                                                                >
+                                                                    Kosongkan
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-2">
+                                                            <div>
+                                                                <label htmlFor="hamlet-lat" className="sr-only">
+                                                                    Latitude
+                                                                </label>
+                                                                <input
+                                                                    id="hamlet-lat"
+                                                                    type="text"
+                                                                    inputMode="decimal"
+                                                                    placeholder="Latitude"
+                                                                    value={form.latitude}
+                                                                    onChange={(event) =>
+                                                                        handleCoordinateInput("latitude", event.target.value)
+                                                                    }
+                                                                    className="input text-xs tabular-nums"
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <label htmlFor="hamlet-lng" className="sr-only">
+                                                                    Longitude
+                                                                </label>
+                                                                <input
+                                                                    id="hamlet-lng"
+                                                                    type="text"
+                                                                    inputMode="decimal"
+                                                                    placeholder="Longitude"
+                                                                    value={form.longitude}
+                                                                    onChange={(event) =>
+                                                                        handleCoordinateInput("longitude", event.target.value)
+                                                                    }
+                                                                    className="input text-xs tabular-nums"
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                        {(formErrors.latitude || formErrors.longitude) && (
+                                                            <p className="form-error">
+                                                                {formErrors.latitude || formErrors.longitude}
+                                                            </p>
+                                                        )}
+                                                        {draftOutsideBoundary === true && (
+                                                            <p className="mt-1.5 flex items-start gap-1.5 rounded-lg border border-warning-border bg-warning-bg px-2.5 py-1.5 text-[10px] leading-relaxed text-warning-fg">
+                                                                <AlertTriangle
+                                                                    className="mt-0.5 h-3 w-3 shrink-0"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <span>
+                                                                    Titik berada di luar batas desa menurut BIG. Geser pin
+                                                                    ke dalam area.
+                                                                </span>
+                                                            </p>
+                                                        )}
+                                                        <p className="mt-1 text-[10px] text-body-text">
+                                                            {hierarchy.boundary.available
+                                                                ? "Klik peta untuk menaruh pin di dalam batas desa."
+                                                                : "Batas desa belum tersedia. Isi koordinat manual bila perlu."}
+                                                        </p>
+                                                    </div>
+
+                                                    <div>
+                                                        <label htmlFor="hamlet-notes" className="label text-xs">
+                                                            Catatan (opsional)
+                                                        </label>
+                                                        <textarea
+                                                            id="hamlet-notes"
+                                                            rows={2}
+                                                            placeholder="Patokan lokasi atau catatan jaringan"
+                                                            value={form.notes}
+                                                            onChange={(event) =>
+                                                                setForm((prev) => ({ ...prev, notes: event.target.value }))
+                                                            }
+                                                            className="input resize-none text-xs"
+                                                        />
+                                                    </div>
+
+                                                    <label className="flex cursor-pointer items-center gap-2 text-[11px] font-medium text-navy">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={form.is_active}
+                                                            onChange={(event) =>
+                                                                setForm((prev) => ({
+                                                                    ...prev,
+                                                                    is_active: event.target.checked,
+                                                                }))
+                                                            }
+                                                            className="h-3.5 w-3.5 rounded text-tech-blue"
+                                                        />
+                                                        Tampil di Cek Jangkauan publik
+                                                    </label>
+
+                                                    <button
+                                                        type="submit"
+                                                        disabled={savingHamlet || !form.name.trim()}
+                                                        className="btn-primary min-h-9 w-full justify-center py-1.5 text-xs"
+                                                    >
+                                                        {savingHamlet ? (
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                                        ) : editingHamlet ? (
+                                                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        ) : (
+                                                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        )}
+                                                        {editingHamlet ? "Simpan dusun" : "Tambah dusun"}
+                                                    </button>
+                                                </form>
+                                            )}
+                                        </section>
+                                    )}
+
+                                    {/* Cakupan layanan: hanya untuk desa */}
+                                    {hierarchy.level === "village" && (
+                                        <section className="border-t border-border-soft px-4 py-4">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2">
+                                                    <h3 className="flex items-center gap-1.5 text-xs font-semibold text-navy">
+                                                        <Layers className="h-3.5 w-3.5 text-slate" aria-hidden="true" />
+                                                        Cakupan layanan
+                                                    </h3>
+                                                    <span className="text-[10px] tabular-nums text-slate">
+                                                        {loadingCoverages ? "..." : villageCoverages.length}
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={openCoverageForm}
+                                                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-soft bg-white px-2.5 py-1.5 text-[11px] font-semibold text-navy transition-colors hover:bg-[#F6F8FC]"
+                                                >
+                                                    <Plus className="h-3 w-3" aria-hidden="true" />
+                                                    {coverageFormOpen && !editingCoverage ? "Tutup" : "Tambah"}
+                                                </button>
+                                            </div>
+
+                                            {loadingCoverages ? (
+                                                <p className="mt-2 flex items-center gap-1.5 text-[11px] text-body-text">
+                                                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                                                    Memuat cakupan layanan...
+                                                </p>
+                                            ) : villageCoverages.length === 0 ? (
+                                                <p className="mt-2 text-[11px] leading-relaxed text-body-text">
+                                                    Belum ada cakupan layanan untuk desa ini.
+                                                </p>
+                                            ) : (
+                                                <ul className="mt-2 divide-y divide-border-soft rounded-lg border border-border-soft">
+                                                    {villageCoverages.map((item) => {
+                                                        const meta = COVERAGE_STATUS[item.status];
+                                                        return (
+                                                            <li key={item.id} className="px-2.5 py-2">
+                                                                <div className="flex items-start justify-between gap-2">
+                                                                    <div className="min-w-0">
+                                                                        <p className="truncate text-xs font-semibold text-navy">
+                                                                            {item.area_name}
+                                                                        </p>
+                                                                        <p className="truncate text-[10px] text-slate">
+                                                                            {item.service?.name ||
+                                                                                item.service_name ||
+                                                                                "Semua layanan"}
+                                                                            {!item.is_active ? " · nonaktif" : ""}
+                                                                        </p>
+                                                                    </div>
+                                                                    <span
+                                                                        className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${meta.badge}`}
+                                                                    >
+                                                                        {meta.label}
+                                                                    </span>
+                                                                </div>
+                                                                <div className="mt-1.5 flex items-center justify-end gap-1.5">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => openEditCoverage(item)}
+                                                                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border-soft bg-white px-2 py-1 text-[11px] font-semibold text-navy transition-colors hover:bg-[#F6F8FC]"
+                                                                    >
+                                                                        <Pencil className="h-3 w-3" aria-hidden="true" />
+                                                                        Edit
+                                                                    </button>
+                                                                    <DeleteButton
+                                                                        action={route(
+                                                                            "admin.coverages.destroy",
+                                                                            item.id
+                                                                        )}
+                                                                        label={`cakupan wilayah "${item.area_name}"`}
+                                                                    />
+                                                                </div>
+                                                            </li>
+                                                        );
+                                                    })}
+                                                </ul>
+                                            )}
+
+                                            {coverageFormOpen && (
+                                                <form
+                                                    onSubmit={submitCoverage}
+                                                    className="mt-3 space-y-3 rounded-lg border border-border-soft bg-[#F9FBFE] p-3"
+                                                >
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <h4 className="text-xs font-semibold text-navy">
+                                                            {editingCoverage ? "Edit cakupan" : "Cakupan baru"}
+                                                        </h4>
+                                                        <button
+                                                            type="button"
+                                                            onClick={cancelEditCoverage}
+                                                            className="cursor-pointer text-[11px] font-medium text-body-text hover:text-navy"
+                                                        >
+                                                            Batal
+                                                        </button>
+                                                    </div>
+
+                                                    <div>
+                                                        <label className="label text-xs">Nama area / kawasan</label>
+                                                        <input
+                                                            type="text"
+                                                            required
+                                                            value={data.area_name}
+                                                            onChange={(event) =>
+                                                                setData("area_name", event.target.value)
+                                                            }
+                                                            className="input text-xs"
+                                                        />
+                                                        {errors.area_name && (
+                                                            <p className="form-error">{errors.area_name}</p>
+                                                        )}
+                                                    </div>
+
+                                                    <div>
+                                                        <label className="label text-xs">Layanan terkait</label>
+                                                        <select
+                                                            value={data.service_id}
+                                                            onChange={(event) => {
+                                                                const selectedId = event.target.value;
+                                                                setData("service_id", selectedId);
+                                                                const found = services.find(
+                                                                    (service) => String(service.id) === selectedId
+                                                                );
+                                                                if (found) setData("service_name", found.name);
+                                                            }}
+                                                            className="input text-xs"
+                                                        >
+                                                            <option value="">Semua layanan NDS</option>
+                                                            {services.map((service) => (
+                                                                <option key={service.id} value={service.id}>
+                                                                    {service.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+
+                                                    <div>
+                                                        <label className="label text-xs">Status ketersediaan</label>
+                                                        <select
+                                                            value={data.status}
+                                                            onChange={(event) =>
+                                                                setData(
+                                                                    "status",
+                                                                    event.target.value as CoverageItem["status"]
+                                                                )
+                                                            }
+                                                            className="input text-xs font-medium"
+                                                        >
+                                                            <option value="available">Tersedia</option>
+                                                            <option value="development">Dalam pengembangan</option>
+                                                            <option value="unavailable">Belum tersedia</option>
+                                                        </select>
+                                                        {errors.status && <p className="form-error">{errors.status}</p>}
+                                                    </div>
+
+                                                    <div>
+                                                        <label className="label text-xs">Catatan teknis</label>
+                                                        <textarea
+                                                            rows={2}
+                                                            placeholder="Catatan jaringan atau info cakupan"
+                                                            value={data.notes}
+                                                            onChange={(event) => setData("notes", event.target.value)}
+                                                            className="input resize-none text-xs"
+                                                        />
+                                                    </div>
+
+                                                    <label className="flex cursor-pointer items-center gap-2 text-[11px] font-medium text-navy">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={data.is_active}
+                                                            onChange={(event) =>
+                                                                setData("is_active", event.target.checked)
+                                                            }
+                                                            className="h-3.5 w-3.5 rounded text-tech-blue"
+                                                        />
+                                                        Aktif di Cek Jangkauan beranda
+                                                    </label>
+
+                                                    <button
+                                                        type="submit"
+                                                        disabled={processing || !data.village_code}
+                                                        className="btn-primary min-h-9 w-full justify-center py-1.5 text-xs"
+                                                    >
+                                                        {processing ? (
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                                        ) : editingCoverage ? (
+                                                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        ) : (
+                                                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        )}
+                                                        {editingCoverage ? "Simpan perubahan" : "Tambah cakupan"}
+                                                    </button>
+                                                </form>
+                                            )}
+                                        </section>
+                                    )}
+
+                                    {hierarchy.level !== "village" && (
+                                        <section className="border-t border-border-soft px-4 py-4">
+                                            <p className="text-[11px] leading-relaxed text-body-text">
+                                                Klik wilayah pada peta untuk membuka tingkat berikutnya. Dusun dan
+                                                cakupan layanan dikelola pada tingkat desa.
+                                            </p>
+                                        </section>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    </aside>
+                )}
             </div>
         </AdminLayout>
     );

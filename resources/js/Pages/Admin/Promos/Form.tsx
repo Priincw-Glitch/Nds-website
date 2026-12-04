@@ -11,9 +11,12 @@ import {
     Tag,
     Calendar,
     RefreshCw,
+    Plus,
+    Trash2,
 } from "lucide-react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import { PromoCard, formatRupiah } from "@/Components/PromoCard";
+import { parsePromoDescriptionPoints } from "@/Components/PromoDescription";
 import { useImageCrop } from "@/hooks/useImageCrop";
 import { storageUrl } from "@/utils/assets";
 import type { PromoItem } from "@/types";
@@ -34,13 +37,17 @@ function slugify(text: string): string {
 export default function PromoForm({ promo, categories }: PromoFormProps) {
     const isEdit = !!promo;
 
+    // Poin dimuat kembali dari deskripsi tersimpan. Promo lama yang masih
+    // berupa paragraf tetap terbaca sebagai poin agar isinya tidak hilang.
+    const initialDescriptionPoints = parsePromoDescriptionPoints(promo?.description);
+
     const { data, setData, post, processing, errors, isDirty, transform } = useForm({
         title: promo?.title || "",
         slug: promo?.slug || "",
         promo_category_id: promo?.promo_category_id
             ? String(promo.promo_category_id)
             : "",
-        description: promo?.description || "",
+        description_points: initialDescriptionPoints.length > 0 ? initialDescriptionPoints : [""],
         discount_type: (promo?.discount_type || "none") as "none" | "percentage" | "fixed" | "special_price",
         original_price: promo?.original_price !== null && promo?.original_price !== undefined ? String(promo.original_price) : "",
         discount_percentage: promo?.discount_percentage !== null && promo?.discount_percentage !== undefined ? String(promo.discount_percentage) : "",
@@ -70,6 +77,9 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
             setData("remove_image", false);
         },
     });
+
+    // Error validasi per poin dikirim Laravel dengan key "description_points.N".
+    const pointErrors = errors as unknown as Record<string, string | undefined>;
 
     const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
     const [showCancelModal, setShowCancelModal] = useState(false);
@@ -137,6 +147,24 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
         setData("remove_image", true);
     };
 
+    const addDescriptionPoint = () => {
+        setData("description_points", [...data.description_points, ""]);
+    };
+
+    const updateDescriptionPoint = (index: number, value: string) => {
+        setData(
+            "description_points",
+            data.description_points.map((point, i) => (i === index ? value : point))
+        );
+    };
+
+    const removeDescriptionPoint = (index: number) => {
+        setData(
+            "description_points",
+            data.description_points.filter((_, i) => i !== index)
+        );
+    };
+
     const handleCancel = (e: React.MouseEvent) => {
         if (isDirty) {
             e.preventDefault();
@@ -181,11 +209,21 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
         }
         setLocalErrors({});
 
+        // Poin kosong tidak ikut dikirim, sehingga tidak ada poin tanpa isi
+        // yang tersimpan ke database. FormData tidak mengirim array kosong;
+        // satu poin kosong menjaga key tetap terkirim agar backend dapat
+        // mengosongkan deskripsi ketika semua poin dihapus.
+        const descriptionPoints = data.description_points
+            .map((point) => point.trim())
+            .filter((point) => point.length > 0);
+        const descriptionPayload = descriptionPoints.length > 0 ? descriptionPoints : [""];
+
         if (isEdit) {
             transform((currentData) => ({
                 ...currentData,
                 title: currentData.title?.trim() || promo.title,
                 slug: currentData.slug?.trim() || promo.slug,
+                description_points: descriptionPayload,
                 _method: "put",
             }));
             post(route("admin.promos.update", promo.id), {
@@ -195,6 +233,7 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
         } else {
             transform((currentData) => ({
                 ...currentData,
+                description_points: descriptionPayload,
                 _method: undefined,
             }));
             post(route("admin.promos.store"), { forceFormData: true });
@@ -205,7 +244,7 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
         id: promo?.id || 0,
         title: data.title || "Nama Promo",
         slug: data.slug || "nama-promo",
-        description: data.description || "Deskripsi singkat promo.",
+        description: data.description_points.filter(Boolean).join(" ") || "Deskripsi singkat promo.",
         image: shownImage,
         promo_category_id: data.promo_category_id ? Number(data.promo_category_id) : null,
         category: categories.find((c) => String(c.id) === String(data.promo_category_id)) || null,
@@ -262,7 +301,7 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
                             {/* Title */}
                             <div className="sm:col-span-2">
                                 <label className="label text-xs">
-                                    Nama Promo {isEdit ? <span className="font-normal text-body-text/70 text-[11px]">(Biarkan jika tidak diubah)</span> : "*"}
+                                    Nama Promo {!isEdit && "*"}
                                 </label>
                                 <input
                                     value={data.title}
@@ -278,7 +317,7 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
                             <div className="sm:col-span-2">
                                 <div className="flex items-center justify-between">
                                     <label className="label text-xs">
-                                        Slug URL {isEdit ? <span className="font-normal text-body-text/70 text-[11px]">(Biarkan jika tidak diubah)</span> : "*"}
+                                        Slug URL {!isEdit && "*"}
                                     </label>
                                     <button
                                         type="button"
@@ -321,9 +360,6 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
                                         {errors.promo_category_id}
                                     </p>
                                 )}
-                                <p className="mt-1 text-[11px] text-body-text">
-                                    Pilih kategori promo yang sesuai untuk pengelompokan penawaran di katalog publik.
-                                </p>
                             </div>
 
                             {/* CTA Text */}
@@ -347,23 +383,65 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
                                     placeholder="https://... atau 08123456789 (opsional)"
                                     className="input text-xs font-mono"
                                 />
-                                <p className="mt-1 text-[11px] text-slate">
-                                    Bisa diisi link website, link WhatsApp, atau nomor telepon (08...). Kosongkan untuk mengarahkan ke halaman Kontak NDS.
-                                </p>
                                 {errors.cta_url && <p className="mt-1 text-xs text-crimson">{errors.cta_url}</p>}
                             </div>
 
-                            {/* Short Description */}
+                            {/* Description Points */}
                             <div className="sm:col-span-2">
-                                <label className="label text-xs">Deskripsi Singkat</label>
-                                <textarea
-                                    value={data.description}
-                                    onChange={(e) => setData("description", e.target.value)}
-                                    rows={2}
-                                    placeholder="Ringkasan penawaran..."
-                                    className="input text-xs"
-                                />
-                                {errors.description && <p className="mt-1 text-xs text-crimson">{errors.description}</p>}
+                                <div className="flex items-center justify-between gap-2">
+                                    <label className="label text-xs">Deskripsi Promo (Poin)</label>
+                                    <button
+                                        type="button"
+                                        onClick={addDescriptionPoint}
+                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-tech-blue hover:underline"
+                                    >
+                                        <Plus className="h-3 w-3" />
+                                        Tambah Poin
+                                    </button>
+                                </div>
+
+                                <div className="mt-1.5 space-y-2">
+                                    {data.description_points.map((point, index) => (
+                                        <div key={index} className="flex items-start gap-2">
+                                            <span
+                                                aria-hidden="true"
+                                                className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-tech-blue"
+                                            />
+                                            <div className="flex-1">
+                                                <input
+                                                    value={point}
+                                                    onChange={(e) => updateDescriptionPoint(index, e.target.value)}
+                                                    placeholder={`Poin ${index + 1}`}
+                                                    className="input text-xs"
+                                                    aria-label={`Poin deskripsi ${index + 1}`}
+                                                />
+                                                {pointErrors[`description_points.${index}`] && (
+                                                    <p className="mt-1 text-xs text-crimson">
+                                                        {pointErrors[`description_points.${index}`]}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => removeDescriptionPoint(index)}
+                                                className="mt-1 rounded-md p-1.5 text-slate transition-colors hover:bg-crimson-tint hover:text-crimson-dark"
+                                                aria-label={`Hapus poin ${index + 1}`}
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    ))}
+
+                                    {data.description_points.length === 0 && (
+                                        <p className="rounded-lg border border-dashed border-border-soft bg-light-gray/30 px-3 py-2 text-[11px] text-body-text">
+                                            Belum ada poin deskripsi.
+                                        </p>
+                                    )}
+                                </div>
+
+                                {errors.description_points && (
+                                    <p className="mt-1 text-xs text-crimson">{errors.description_points}</p>
+                                )}
                             </div>
 
                             {/* Image Upload */}
@@ -399,7 +477,7 @@ export default function PromoForm({ promo, categories }: PromoFormProps) {
                                             className="input text-xs file:mr-2 file:rounded file:border-0 file:bg-navy file:px-2.5 file:py-1 file:text-xs file:text-white cursor-pointer"
                                         />
                                         <span className="text-[11px] text-body-text">
-                                            Maksimal 2MB (JPG, PNG, WEBP). Anda dapat memotong gambar sebelum diunggah.
+                                            Maksimal 2MB (JPG, PNG, WEBP).
                                         </span>
                                     </div>
                                 </div>

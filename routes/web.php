@@ -4,7 +4,7 @@ use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ArticleAdminController;
 use App\Http\Controllers\Admin\ArticleCategoryAdminController;
 use App\Http\Controllers\Admin\CoverageAdminController;
-use App\Http\Controllers\Admin\CustomerManagementController;
+use App\Http\Controllers\Admin\CoverageHierarchyController;
 use App\Http\Controllers\Admin\CustomerServiceManagementController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FooterSettingController;
@@ -49,6 +49,22 @@ Route::post('/coverage/check', [CoverageController::class, 'check'])->name('cove
 Route::get('/coverage/suggestions', [CoverageController::class, 'suggestions'])
     ->middleware('throttle:60,1')
     ->name('coverage.suggestions');
+Route::get('/coverage/villages/{villageCode}', [CoverageController::class, 'showVillage'])
+    ->where('villageCode', '[0-9]{10}')
+    ->name('coverage.village');
+Route::get('/coverage/geocode', [CoverageController::class, 'geocode'])
+    ->middleware('throttle:60,1')
+    ->name('coverage.geocode');
+// Batas desa BIG untuk polygon peta publik. Server memanggil BIG dan
+// menyimpan hasilnya di cache per desa.
+Route::get('/coverage/village-boundary', [CoverageController::class, 'villageBoundary'])
+    ->middleware('throttle:60,1')
+    ->name('coverage.village-boundary');
+// Jangkauan wilayah administratif (provinsi → kabupaten/kota → kecamatan →
+// desa) beserta polygon anak dari BIG. Read-only untuk pengunjung.
+Route::get('/coverage/region', [CoverageController::class, 'region'])
+    ->middleware('throttle:60,1')
+    ->name('coverage.region');
 
 Route::get('/promo', [PromoController::class, 'index'])->name('promo');
 
@@ -106,6 +122,44 @@ Route::prefix('admin')->name('admin.')->group(function () {
             ->name('coverages.regions.districts')->where('regencyCode', '[0-9]{4}');
         Route::get('coverages/regions/villages/{districtCode}', [CoverageAdminController::class, 'villages'])
             ->name('coverages.regions.villages')->where('districtCode', '[0-9]{6}');
+
+        // Bantu Admin mengisi nama dusun dari titik peta. Throttle per Admin
+        // mencegah pemakaian berlebihan; batas Nominatim 1 permintaan/detik
+        // juga dijaga di controller lewat RateLimiter.
+        Route::get('coverages/reverse-geocode', [CoverageAdminController::class, 'reverseGeocode'])
+            ->middleware('throttle:60,1')
+            ->name('coverages.reverse-geocode');
+
+        // Batas administratif desa (geometri BIG) untuk ditampilkan di peta
+        // Admin. Tanpa data batas, endpoint menjawab available=false dan peta
+        // tetap berjalan tanpa polygon.
+        Route::get('coverages/village-boundary', [CoverageAdminController::class, 'villageBoundary'])
+            ->middleware('throttle:60,1')
+            ->name('coverages.village-boundary');
+
+        // Peta jangkauan bertingkat: provinsi → kabupaten/kota → kecamatan →
+        // desa. Pengaturan hanya disimpan untuk wilayah yang diubah langsung.
+        Route::get('coverages/hierarchy', [CoverageHierarchyController::class, 'show'])
+            ->middleware('throttle:120,1')
+            ->name('coverages.hierarchy.show');
+        Route::put('coverages/hierarchy/policy', [CoverageHierarchyController::class, 'updatePolicy'])
+            ->name('coverages.hierarchy.policy');
+
+        Route::get('coverages/hamlet-villages', [CoverageAdminController::class, 'hamletVillages'])
+            ->name('coverages.hamlet-villages');
+        Route::get('coverages/hamlets', [CoverageAdminController::class, 'hamlets'])
+            ->name('coverages.hamlets.index');
+        Route::post('coverages/hamlets', [CoverageAdminController::class, 'storeHamlet'])
+            ->name('coverages.hamlets.store');
+        Route::put('coverages/hamlets/{hamlet}', [CoverageAdminController::class, 'updateHamlet'])
+            ->name('coverages.hamlets.update')
+            ->whereNumber('hamlet');
+        Route::patch('coverages/hamlets/{hamlet}/status', [CoverageAdminController::class, 'toggleHamletStatus'])
+            ->name('coverages.hamlets.toggle-status')
+            ->whereNumber('hamlet');
+        Route::delete('coverages/hamlets/{hamlet}', [CoverageAdminController::class, 'destroyHamlet'])
+            ->name('coverages.hamlets.destroy')
+            ->whereNumber('hamlet');
 
         Route::resource('coverages', CoverageAdminController::class)
             ->only(['index', 'store', 'update', 'destroy'])
@@ -180,25 +234,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // Riwayat aktivitas login dan keamanan akun; hanya untuk Admin.
         Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
 
-        // Customer Management
-        Route::prefix('customers')->name('customers.')->group(function () {
-            Route::get('/', [CustomerManagementController::class, 'index'])->name('index');
-            Route::get('create', [CustomerManagementController::class, 'create'])->name('create');
-            Route::post('/', [CustomerManagementController::class, 'store'])->name('store');
-            Route::get('registrations', [CustomerManagementController::class, 'registrations'])->name('registrations');
-            Route::post('registrations/{registration}/approve', [CustomerManagementController::class, 'approveRegistration'])->name('registrations.approve');
-            Route::post('registrations/{registration}/reject', [CustomerManagementController::class, 'rejectRegistration'])->name('registrations.reject');
-            Route::get('{customer}', [CustomerManagementController::class, 'show'])->name('show');
-            Route::put('{customer}', [CustomerManagementController::class, 'update'])->name('update');
-            Route::delete('{customer}', [CustomerManagementController::class, 'destroy'])->name('destroy');
-            Route::post('{customer}/password-link', [CustomerManagementController::class, 'sendPasswordLink'])
-                ->middleware('throttle:6,1')
-                ->name('password-link');
-            Route::post('{customer}/reset-password', [CustomerManagementController::class, 'resetPassword'])
-                ->name('reset-password');
-            Route::delete('{customer}/sessions/{session}', [CustomerManagementController::class, 'destroySession'])
-                ->name('sessions.destroy');
-        });
 
         // Customer Service Management
         Route::prefix('customer-services')->name('customer-services.')->group(function () {

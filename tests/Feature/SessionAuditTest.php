@@ -93,31 +93,6 @@ class SessionAuditTest extends TestCase
         $this->assertDatabaseHas('activity_logs', ['action' => 'session_terminated', 'user_id' => $customer->id]);
     }
 
-    public function test_admin_can_see_and_end_customer_session(): void
-    {
-        config(['session.driver' => 'database']);
-
-        $admin = $this->admin();
-        $customer = $this->customer();
-        $this->insertSession($customer, 'customer-session');
-
-        $response = $this->actingAs($admin)->get(route('admin.customers.show', $customer));
-        $response->assertOk();
-        $sessions = collect($response->viewData('page')['props']['sessions']);
-        $this->assertTrue($sessions->pluck('id')->contains('customer-session'));
-
-        $this->actingAs($admin)
-            ->delete(route('admin.customers.sessions.destroy', [$customer, 'customer-session']))
-            ->assertSessionHasNoErrors();
-
-        $this->assertDatabaseMissing('sessions', ['id' => 'customer-session']);
-        $this->assertDatabaseHas('activity_logs', [
-            'action' => 'session_terminated',
-            'user_id' => $customer->id,
-            'actor_id' => $admin->id,
-        ]);
-    }
-
     public function test_customer_cannot_access_activity_history(): void
     {
         $customer = $this->customer();

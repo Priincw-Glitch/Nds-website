@@ -199,12 +199,9 @@ export default function CustomerServicesIndex({ customerServices, customers, ser
                             customerServices.data.map((cs) => (
                                 <tr key={cs.id}>
                                     <td>
-                                        <Link
-                                            href={route('admin.customers.show', cs.user_id)}
-                                            className="font-semibold text-navy hover:text-tech-blue"
-                                        >
+                                        <span className="font-semibold text-navy">
                                             {cs.user?.name ?? `Pelanggan #${cs.user_id}`}
-                                        </Link>
+                                        </span>
                                         {cs.user && <p className="text-xs text-body-text">{cs.user.email}</p>}
                                     </td>
                                     <td className="font-medium text-navy">{cs.service_name}</td>

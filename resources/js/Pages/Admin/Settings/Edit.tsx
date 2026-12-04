@@ -119,7 +119,6 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
         {
             key: "navbar_logo_height",
             label: "Tinggi logo — desktop",
-            hint: "Navbar desktop setinggi 64px, jadi logo tetap proporsional di kisaran 20–48px.",
             value: logoHeight,
             min: 20,
             max: 48,
@@ -127,7 +126,6 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
         {
             key: "navbar_logo_height_mobile",
             label: "Tinggi logo — mobile",
-            hint: "Berlaku di navbar dan header drawer mobile, dengan batas yang sama seperti validasi server (20–48px).",
             value: mobileLogoHeight,
             min: 20,
             max: 48,
@@ -205,7 +203,7 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
 
                                 <div className="flex-1 space-y-2">
                                     <p className="text-xs text-body-text">
-                                        Format file yang diterima: <span className="font-semibold text-navy">PNG, JPG, JPEG, WEBP</span> (maks. 2MB). Disarankan menggunakan file berlatar transparan.
+                                        Format file yang diterima: <span className="font-semibold text-navy">PNG, JPG, JPEG, WEBP</span> (maks. 2MB).
                                     </p>
                                     <div>
                                         <input
@@ -268,9 +266,6 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                                             }
                                             className="mt-2 h-1.5 w-full cursor-pointer accent-tech-blue"
                                         />
-                                        <p className="mt-2 text-[11px] leading-relaxed text-body-text">
-                                            {field.hint}
-                                        </p>
                                         {errors[field.key] && (
                                             <p className="form-error">{errors[field.key]}</p>
                                         )}
@@ -310,9 +305,7 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                             </div>
 
                             <p className="mb-5 text-xs leading-relaxed text-body-text">
-                                Pratinjau belum diterapkan ke website publik. Perubahan tampil di sana
-                                setelah Anda menekan Simpan, dan tombol Batalkan Perubahan
-                                mengembalikan ke pengaturan tersimpan.
+                                Pratinjau belum diterapkan ke website publik.
                             </p>
 
                             <div className="space-y-5">
@@ -632,8 +625,8 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                         </div>
                         <p className="text-xs text-body-text mb-5">
                             Widget live chat dimuat di website publik dan portal pelanggan, tidak di halaman admin.
-                            Isi Property ID dan Widget ID dari dashboard Tawk.to. Bila salah satu kosong atau
-                            sakelar dimatikan, widget tidak dimuat dan website tetap berjalan normal.
+                            Bila salah satu ID kosong atau sakelar dimatikan, widget tidak dimuat dan
+                            website tetap berjalan normal.
                         </p>
 
                         <div className="grid gap-4 sm:grid-cols-2">
@@ -690,10 +683,7 @@ export default function SettingsEdit({ fields, values, activeTab = "company" }: 
                 )}
 
                 {/* Submit button bar */}
-                <div className="flex flex-col gap-3 rounded-2xl border border-border-soft bg-white p-4 shadow-subtle sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-xs text-body-text">
-                        Pastikan seluruh data yang diubah telah diverifikasi sebelum disimpan.
-                    </p>
+                <div className="flex flex-col gap-3 rounded-2xl border border-border-soft bg-white p-4 shadow-subtle sm:flex-row sm:items-center sm:justify-end">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                         <button
                             type="button"

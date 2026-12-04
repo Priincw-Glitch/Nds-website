@@ -144,10 +144,7 @@ export default function ProjectForm({ project }: { project: ProjectItem | null }
                                 }}
                                 className="input text-xs"
                             />
-                            <p className="form-hint">
-                                Rasio 16:10, maksimal 2MB. Setelah memilih foto, pilih Pangkas atau
-                                Gunakan Gambar Asli.
-                            </p>
+                            <p className="form-hint">Rasio 16:10, maksimal 2MB.</p>
 
                             {shownThumbnail ? (
                                 <div className="mt-3">

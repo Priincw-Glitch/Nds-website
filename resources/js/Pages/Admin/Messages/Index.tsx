@@ -401,9 +401,9 @@ function ConversationsDashboard({
                                     {/* Identitas pelanggan: hanya kontak yang admin miliki */}
                                     {selected.user && (
                                         <div className="border-t border-border-soft pt-3 text-xs text-body-text sm:col-span-2 lg:col-span-3">
-                                            <Link href={route("admin.customers.show", selected.user.id)} className="font-semibold text-navy hover:text-tech-blue">
+                                            <span className="font-semibold text-navy">
                                                 {selected.user.name}
-                                            </Link>
+                                            </span>
                                             <span className="mx-2 text-border-strong">|</span>
                                             {selected.user.email}
                                             {selected.user.phone && (

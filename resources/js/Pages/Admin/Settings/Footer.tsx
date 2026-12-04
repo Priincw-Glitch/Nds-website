@@ -296,7 +296,7 @@ export default function FooterSettings({ nav, serviceIds, services }: FooterProp
                     {/* Pratinjau live di paling atas agar tidak perlu menggulir untuk memeriksa */}
                     <Section
                         title="Pratinjau Footer"
-                        description="Tampilan menurut isi form ini ditambah data terkini dari Pengaturan Situs. Simpan perubahan agar ikut tayang di website publik."
+                        description="Tampilan menurut isi form ini ditambah data terkini dari Pengaturan Situs."
                     >
                         <FooterPreview
                             nav={data.nav}
@@ -308,10 +308,7 @@ export default function FooterSettings({ nav, serviceIds, services }: FooterProp
                     </Section>
 
                     {/* Navigasi */}
-                    <Section
-                        title="Navigasi"
-                        description="Aktifkan tautan yang tampil di footer dan ubah urutannya. Tujuan halaman mengikuti halaman bawaan website."
-                    >
+                    <Section title="Navigasi">
                         <ul className="divide-y divide-border-soft">
                             {data.nav.map((link, index) => (
                                 <li key={link.key} className="flex items-center gap-3 py-3">
@@ -351,10 +348,7 @@ export default function FooterSettings({ nav, serviceIds, services }: FooterProp
                     </Section>
 
                     {/* Layanan */}
-                    <Section
-                        title="Layanan"
-                        description="Pilih layanan yang tampil di footer dan atur urutannya. Daftar diambil dari menu Layanan; mengubah nama layanan dilakukan di sana."
-                    >
+                    <Section title="Layanan">
                         {selectedServices.length > 0 ? (
                             <div>
                                 <p className="mb-2 text-xs font-semibold text-navy">Urutan tampil di footer</p>
@@ -385,7 +379,7 @@ export default function FooterSettings({ nav, serviceIds, services }: FooterProp
                             </div>
                         ) : (
                             <p className="rounded-lg bg-light-gray px-4 py-3 text-xs text-body-text">
-                                Belum ada layanan dipilih. Centang layanan di daftar bawah untuk menampilkannya.
+                                Belum ada layanan dipilih.
                             </p>
                         )}
                         <div className="mt-4">

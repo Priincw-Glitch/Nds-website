@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Promo;
+use App\Support\PromoDescription;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -53,12 +54,24 @@ class UpdatePromoRequest extends FormRequest
             $this->merge(['promo_category_id' => $targetPromo->promo_category_id]);
         }
 
-        // 4. Fallback untuk Deskripsi: jika tidak dikirim dalam request, pertahankan nilai lama
+        // 4. Deskripsi berupa poin: form admin mengirim daftar poin. Poin kosong
+        // dibuang, lalu digabung menjadi teks berbutir pada kolom description.
+        if ($this->has('description_points')) {
+            $points = $this->input('description_points');
+            $points = is_array($points) ? $points : [];
+
+            $this->merge([
+                'description_points' => PromoDescription::cleanPoints($points),
+                'description' => PromoDescription::toText($points),
+            ]);
+        }
+
+        // 5. Fallback untuk Deskripsi: jika tidak dikirim dalam request, pertahankan nilai lama
         if (!$this->has('description') && $targetPromo) {
             $this->merge(['description' => $targetPromo->description]);
         }
 
-        // 5. Normalisasi & Kalkulasi Diskon / Harga
+        // 6. Normalisasi & Kalkulasi Diskon / Harga
         $discountType = $this->input('discount_type', $targetPromo?->discount_type ?? 'none');
 
         $originalPrice = $this->has('original_price')
@@ -118,6 +131,8 @@ class UpdatePromoRequest extends FormRequest
             ],
             'promo_category_id' => ['nullable', 'exists:promo_categories,id'],
             'description' => ['nullable', 'string'],
+            'description_points' => ['nullable', 'array', 'max:' . PromoDescription::MAX_POINTS],
+            'description_points.*' => ['nullable', 'string', 'max:' . PromoDescription::MAX_POINT_LENGTH],
             'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_image' => ['nullable', 'boolean'],
 
@@ -156,6 +171,7 @@ class UpdatePromoRequest extends FormRequest
             'discount_percentage.max' => 'Persentase diskon tidak boleh melebihi 100%.',
             'discount_amount.min' => 'Potongan nominal tidak boleh bernilai negatif.',
             'final_price.min' => 'Harga promo tidak boleh bernilai negatif.',
+            'description_points.*.max' => 'Setiap poin deskripsi maksimal 500 karakter.',
             'image.max' => 'Ukuran file gambar maksimal 2 MB.',
             'image.mimes' => 'Format gambar harus berupa JPG, JPEG, PNG, atau WEBP.',
         ];
