@@ -5,7 +5,30 @@ import AdminLayout from "@/Layouts/AdminLayout";
 import { DeleteButton } from "@/Components/admin/DeleteButton";
 import type { ContactMessageItem } from "@/types";
 
+// Normalisasi nomor pelanggan Indonesia ke format internasional tanpa "+",
+// karena wa.me mengharuskan nomor diawali kode negara 62.
+function normalizeWhatsAppNumber(raw?: string | null): string | null {
+    if (!raw) return null;
+
+    let digits = raw.replace(/\D/g, "");
+    if (!digits) return null;
+
+    // Awalan internasional 00 (mis. 0062...) setara dengan +62.
+    if (digits.startsWith("00")) digits = digits.slice(2);
+
+    // Nomor lokal 08... menjadi 628..., dan nomor tanpa awalan 8... juga diterima.
+    if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
+    else if (digits.startsWith("8")) digits = `62${digits}`;
+
+    // Tangani bentuk +62 08... yang setelah pembersihan menjadi 6208....
+    if (digits.startsWith("620")) digits = `62${digits.slice(3)}`;
+
+    // Hanya nomor seluler Indonesia yang valid agar tidak menghasilkan tautan salah.
+    return /^628\d{7,11}$/.test(digits) ? digits : null;
+}
+
 export default function MessageShow({ message }: { message: ContactMessageItem }) {
+    const whatsappNumber = normalizeWhatsAppNumber(message.phone);
     const setStatus = (status: string) => {
         router.patch(route("admin.messages.contacts.update", message.id), { status }, { preserveScroll: true });
     };
@@ -88,10 +111,15 @@ export default function MessageShow({ message }: { message: ContactMessageItem }
                             <Mail className="h-3.5 w-3.5" />
                             <span>Balas via Email</span>
                         </a>
-                        {message.phone && (
-                            <a href={`tel:${message.phone}`} className="btn-secondary py-2 text-xs">
+                        {whatsappNumber && (
+                            <a
+                                href={`https://wa.me/${whatsappNumber}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn-secondary py-2 text-xs"
+                            >
                                 <Phone className="h-3.5 w-3.5" />
-                                <span>Hubungi Telepon ({message.phone})</span>
+                                <span>Hubungi WhatsApp ({message.phone})</span>
                             </a>
                         )}
                     </div>
