@@ -161,7 +161,7 @@ export function ServiceTargetsSection() {
             aria-label="SLA Kecepatan"
             onPointerEnter={() => setIsHovered(true)}
             onPointerLeave={() => setIsHovered(false)}
-            className="group/panel relative overflow-hidden bg-white pt-10 pb-14 lg:pt-12 lg:pb-20"
+            className="group/panel relative overflow-hidden bg-transparent pt-10 pb-14 lg:pt-12 lg:pb-20"
         >
             {/* Cahaya biru sangat lembut di sisi kanan, memberi kedalaman tanpa mengganggu teks */}
             <div
@@ -169,11 +169,6 @@ export function ServiceTargetsSection() {
                 className="pointer-events-none absolute inset-y-0 right-0 w-full bg-[radial-gradient(55%_55%_at_100%_45%,rgba(37,99,235,0.08),transparent_70%)] opacity-80 transition-opacity duration-700 group-hover/panel:opacity-100 lg:w-2/3"
             />
 
-            {/* Tekstur grid teknis sangat tipis, konteks infrastruktur/SLA */}
-            <div
-                aria-hidden="true"
-                className="tech-grid-pattern pointer-events-none absolute inset-0 opacity-70"
-            />
 
             <div className="container-nds relative">
                 <div data-sla="header">

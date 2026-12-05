@@ -52,6 +52,8 @@ export interface HierarchyData {
     };
     boundary: {
         available: boolean;
+        /** Bounding box wilayah dari BIG; null bila polygon tidak tersedia. */
+        bounds?: { north: number; south: number; east: number; west: number } | null;
         message: string;
         attribution: string;
         child_count: number;
@@ -78,6 +80,12 @@ interface CoverageHierarchyMapProps {
     onSelectHamlet?: (hamletId: number) => void;
     focusedHamletId?: number | null;
     selectedHamletId?: number | null;
+    /**
+     * Pusat wilayah dari geocoder, dipakai hanya ketika polygon dan bounds BIG
+     * tidak tersedia. `key` harus sama dengan `level:code` wilayah aktif agar
+     * pusat dari wilayah sebelumnya tidak pernah dipakai.
+     */
+    fallbackCenter?: { lat: number; lng: number; zoom?: number | null; key: string } | null;
     /** Naikkan nilai ini untuk mengembalikan peta ke framing awal Indonesia. */
     resetViewKey?: number;
     className?: string;
@@ -112,13 +120,30 @@ function resolveInitialView(el: HTMLElement | null): { center: [number, number];
 }
 
 /** fitBounds hanya pada bounds valid dan container yang sudah punya ukuran. */
-function fitBoundsSafely(map: L.Map, bounds: L.LatLngBounds, options: L.FitBoundsOptions) {
-    if (!bounds.isValid()) return;
+function fitBoundsSafely(map: L.Map, bounds: L.LatLngBounds, options: L.FitBoundsOptions): boolean {
+    if (!bounds.isValid()) return false;
 
     const size = map.getSize();
-    if (size.x < 32 || size.y < 32) return;
+    if (size.x < 32 || size.y < 32) return false;
 
     map.fitBounds(bounds, options);
+
+    return true;
+}
+
+/** Bounding box wilayah dari payload BIG, bila API mengirimkannya. */
+function boundsFromApi(
+    bounds: HierarchyData["boundary"]["bounds"] | undefined
+): L.LatLngBounds | null {
+    if (!bounds) return null;
+
+    const { north, south, east, west } = bounds;
+    const values = [north, south, east, west];
+
+    if (!values.every((value) => typeof value === "number" && Number.isFinite(value))) return null;
+    if (north < south || east < west) return null;
+
+    return L.latLngBounds([south, west], [north, east]);
 }
 
 function hamletPinIcon(tone: CoverageTone, selected: boolean): L.DivIcon {
@@ -150,6 +175,7 @@ export function CoverageHierarchyMap({
     onSelectHamlet,
     focusedHamletId = null,
     selectedHamletId = null,
+    fallbackCenter = null,
     resetViewKey = 0,
     className = "",
     ariaLabel = "Peta jangkauan wilayah administratif",
@@ -238,10 +264,12 @@ export function CoverageHierarchyMap({
                     style: (feature) => {
                         const tone = (feature?.properties?.tone ?? "neutral") as CoverageTone;
                         const palette = TONE_STYLE[tone] ?? TONE_STYLE.neutral;
+                        // Garis biru menandai wilayah yang sedang dipilih;
+                        // warna isian tetap mengikuti status jangkauannya.
                         return {
-                            color: palette.color,
-                            weight: 2,
-                            opacity: 0.9,
+                            color: "#2563EB",
+                            weight: 2.5,
+                            opacity: 0.95,
                             fillColor: palette.fillColor,
                             fillOpacity: 0.2,
                             lineJoin: "round",
@@ -347,15 +375,40 @@ export function CoverageHierarchyMap({
 
         // Fit hanya saat wilayah berganti; fokus dusun atau geser pin tidak
         // boleh mengembalikan tampilan peta yang sedang diatur Admin.
+        //
+        // Urutan sumber framing: polygon wilayah → bounding box BIG pada
+        // payload → pusat hasil geocoder. Kunci fit baru dianggap selesai
+        // setelah peta benar-benar dipindahkan, sehingga pusat fallback yang
+        // datang belakangan tetap memicu perpindahan viewport.
         const fitKey = data ? `${data.level}:${data.code}` : "";
-        if (fitKey !== lastFitKeyRef.current) {
-            lastFitKeyRef.current = fitKey;
-            if (boundsPoints.length) {
-                fitBoundsSafely(map, L.latLngBounds(boundsPoints), {
+
+        if (!data) {
+            lastFitKeyRef.current = "";
+        } else if (fitKey !== lastFitKeyRef.current) {
+            const polygonBounds = boundsPoints.length ? L.latLngBounds(boundsPoints) : null;
+            const apiBounds = polygonBounds?.isValid()
+                ? null
+                : boundsFromApi(data.boundary?.bounds);
+            const targetBounds = polygonBounds?.isValid() ? polygonBounds : apiBounds;
+
+            if (targetBounds) {
+                const fitted = fitBoundsSafely(map, targetBounds, {
                     padding: [32, 32],
-                    maxZoom: data?.level === "village" ? 15 : 12,
+                    maxZoom: data.level === "village" ? 15 : 12,
                     animate: false,
                 });
+
+                if (fitted) {
+                    lastFitKeyRef.current = fitKey;
+                }
+            } else if (fallbackCenter && fallbackCenter.key === fitKey) {
+                const zoom = Math.min(
+                    map.getMaxZoom(),
+                    Math.max(map.getMinZoom(), fallbackCenter.zoom ?? 13)
+                );
+
+                map.setView([fallbackCenter.lat, fallbackCenter.lng], zoom, { animate: false });
+                lastFitKeyRef.current = fitKey;
             }
         }
 
@@ -377,7 +430,19 @@ export function CoverageHierarchyMap({
             const initial = resolveInitialView(containerRef.current);
             map.setView(initial.center, initial.zoom, { animate: true });
         }
-    }, [data, pendingCoordinate?.lat, pendingCoordinate?.lng, pendingOutsideBoundary, focusedHamletId, selectedHamletId, resetViewKey]);
+    }, [
+        data,
+        pendingCoordinate?.lat,
+        pendingCoordinate?.lng,
+        pendingOutsideBoundary,
+        focusedHamletId,
+        selectedHamletId,
+        fallbackCenter?.lat,
+        fallbackCenter?.lng,
+        fallbackCenter?.zoom,
+        fallbackCenter?.key,
+        resetViewKey,
+    ]);
 
     return (
         <div

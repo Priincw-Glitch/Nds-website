@@ -626,6 +626,12 @@ class CoverageController extends Controller
 
     /**
      * Saran lokasi untuk autocomplete search bar desa/wilayah.
+     *
+     * Identitas hasil selalu kode wilayah resmi, bukan nama: wilayah berbeda
+     * yang namanya sama tetap muncul sebagai hasil terpisah lengkap dengan
+     * hierarkinya. Setiap kata pada pencarian dicocokkan ke nama wilayah atau
+     * nama induknya, sehingga "Sidomulyo Binjai" juga menemukan desa Sidomulyo
+     * di Kota Binjai.
      */
     public function suggestions(Request $request): JsonResponse
     {
@@ -636,11 +642,41 @@ class CoverageController extends Controller
         }
 
         $query = mb_substr($query, 0, 60);
+        $normalized = mb_strtolower($query);
+        $tokens = array_values(array_filter(
+            preg_split('/\s+/u', $normalized) ?: [],
+            fn ($token) => $token !== ''
+        ));
         $escaped = $this->escapeLike($query);
+        $maxSuggestions = 10;
 
-        // 1) Cakupan aktif yang cocok dengan area, kota, kecamatan, atau provinsi.
+        $candidates = [];
+        $seen = [];
+        $coveredByCode = [];
+        $codedCoverage = [];
+        $areaCoverage = [];
+        $statusRank = ['available' => 0, 'development' => 1, 'unavailable' => 2];
+
+        $push = function (
+            array $item,
+            string $haystack,
+            string $name,
+            int $levelRank
+        ) use (&$candidates, $tokens, $normalized): void {
+            if (! $this->matchesAllTokens($haystack, $tokens)) {
+                return;
+            }
+
+            $candidates[] = $item + [
+                '_score' => $this->suggestionScore($name, $normalized),
+                '_rank' => $levelRank,
+            ];
+        };
+
+        // 1) Cakupan layanan aktif. Baris yang punya kode desa hanya dipakai
+        //    sebagai status; nama dan hierarki tetap dari master wilayah resmi
+        //    agar label bebas pada data cakupan tidak menimpa identitas wilayah.
         $coverageHits = ServiceCoverage::active()
-            ->with('village:code,name')
             ->where(function ($builder) use ($escaped) {
                 $builder->where('area_name', 'like', "%{$escaped}%")
                     ->orWhere('city', 'like', "%{$escaped}%")
@@ -655,278 +691,465 @@ class CoverageController extends Controller
                 END, area_name",
                 [$escaped . '%', $escaped . '%']
             )
-            ->limit(12)
+            ->limit(20)
             ->get(['area_name', 'city', 'district', 'province', 'status', 'village_code']);
 
-        $items = [];
-        $seenCoverageAreas = [];
-        $seenVillageCodes = [];
-
         foreach ($coverageHits as $coverage) {
-            $key = mb_strtolower(implode('|', [
-                $coverage->area_name,
-                $coverage->city,
-                $coverage->district,
-                $coverage->village_code,
-            ]));
+            if (! $coverage->village_code) {
+                $areaCoverage[] = $coverage;
 
-            if (isset($seenCoverageAreas[$key])) {
                 continue;
             }
-            $seenCoverageAreas[$key] = true;
 
-            if ($coverage->village_code) {
-                $seenVillageCodes[$coverage->village_code] = true;
-            }
+            $rank = $statusRank[$coverage->status] ?? 3;
+            $currentRank = isset($coveredByCode[$coverage->village_code])
+                ? ($statusRank[$coveredByCode[$coverage->village_code]] ?? 3)
+                : null;
 
-            $items[] = [
-                'label'    => $coverage->area_name,
-                'code'     => $coverage->village_code,
-                'level'    => $coverage->village_code ? 'village' : null,
-                'city'     => $coverage->city,
-                'district' => $coverage->district,
-                'province' => $coverage->province,
-                'covered'  => $coverage->status,
-                'hamlet_summary' => null,
-            ];
-
-            if (count($items) >= 5) {
-                break;
+            if ($currentRank === null || $rank < $currentRank) {
+                $coveredByCode[$coverage->village_code] = $coverage->status;
+                $codedCoverage[$coverage->village_code] = $coverage;
             }
         }
 
         // 2) Dusun dari data yang dikelola Admin. Kode yang dikirim adalah kode
         //    desa induk agar pemilihan saran langsung membuka peta desa dan
         //    menyorot dusun tersebut.
-        if (count($items) < 7) {
-            $hamletHits = VillageHamlet::query()
-                ->active()
-                ->with([
-                    'village:code,name,district_code',
-                    'village.district:code,name,regency_code',
-                    'village.district.regency:code,name,province_code',
-                    'village.district.regency.province:code,name',
-                ])
-                ->where('name', 'like', $escaped . '%')
-                ->orderBy('name')
-                ->limit(10)
-                ->get(['id', 'village_code', 'name', 'status']);
-
-            foreach ($hamletHits as $hamlet) {
-                if (count($items) >= 7) {
-                    break;
-                }
-
-                $parentVillage = $hamlet->village;
-                if (! $parentVillage) {
-                    continue;
-                }
-
-                $items[] = [
-                    'label' => $hamlet->name,
-                    'code' => (string) $parentVillage->code,
-                    'level' => 'hamlet',
-                    'hamlet_id' => $hamlet->id,
-                    'city' => $parentVillage->district?->regency?->name,
-                    'district' => $parentVillage->district?->name,
-                    'province' => $parentVillage->district?->regency?->province?->name,
-                    'covered' => match ($hamlet->status) {
-                        VillageHamlet::STATUS_REACHABLE => 'available',
-                        VillageHamlet::STATUS_NOT_REACHABLE => 'unavailable',
-                        default => null,
-                    },
-                    'hamlet_summary' => null,
-                ];
-            }
-        }
-
-        // 3) Desa/kelurahan dari master wilayah, lengkap dengan hierarki agar
-        //    nama yang sama di kecamatan berbeda bisa dibedakan.
-        if (count($items) < 7) {
-            $villageBase = IndonesiaVillage::with([
-                'district:code,name,regency_code',
-                'district.regency:code,name,province_code',
-                'district.regency.province:code,name',
+        $hamletHits = VillageHamlet::query()
+            ->active()
+            ->with([
+                'village:code,name,district_code',
+                'village.district:code,name,regency_code',
+                'village.district.regency:code,name,province_code',
+                'village.district.regency.province:code,name',
             ])
-                ->where('is_active', true)
-                ->select(['code', 'district_code', 'name']);
+            ->where(function ($builder) use ($escaped, $tokens) {
+                $builder->where('name', 'like', "%{$escaped}%");
 
-            $villages = (clone $villageBase)
-                ->where('name', 'like', $escaped . '%')
-                ->orderBy('name')
-                ->limit(15)
-                ->get();
+                foreach (array_slice($tokens, 0, 2) as $token) {
+                    $builder->orWhere('name', 'like', '%' . $this->escapeLike($token) . '%');
+                }
+            })
+            ->orderBy('name')
+            ->limit(20)
+            ->get(['id', 'village_code', 'name', 'status']);
 
-            if ($villages->count() < 15) {
-                $villages = $villages->concat(
-                    (clone $villageBase)
-                        ->where('name', 'like', '%' . $escaped . '%')
-                        ->where('name', 'not like', $escaped . '%')
-                        ->orderBy('name')
-                        ->limit(15 - $villages->count())
-                        ->get()
-                );
+        foreach ($hamletHits as $hamlet) {
+            $parentVillage = $hamlet->village;
+
+            if (! $parentVillage) {
+                continue;
             }
 
-            foreach ($villages as $village) {
-                if (count($items) >= 7) {
-                    break;
-                }
-                if (isset($seenVillageCodes[$village->code])) {
-                    continue;
-                }
-                $seenVillageCodes[$village->code] = true;
+            $district = $parentVillage->district;
+            $regency = $district?->regency;
+            $province = $regency?->province;
 
-                $items[] = [
-                    'label'    => $village->name,
-                    'code'     => $village->code,
-                    'level'    => 'village',
-                    'city'     => $village->district?->regency?->name,
-                    'district' => $village->district?->name,
-                    'province' => $village->district?->regency?->province?->name,
-                    'covered'  => null,
-                    'hamlet_summary' => null,
-                ];
+            $push([
+                'label' => $hamlet->name,
+                'code' => (string) $parentVillage->code,
+                'level' => 'hamlet',
+                'hamlet_id' => $hamlet->id,
+                'city' => $regency?->name,
+                'district' => $district?->name,
+                'province' => $province?->name,
+                'parents' => array_values(array_filter([
+                    ['level' => 'village', 'name' => $parentVillage->name],
+                    $district ? ['level' => 'district', 'name' => $district->name] : null,
+                    $regency ? ['level' => 'regency', 'name' => $regency->name] : null,
+                    $province ? ['level' => 'province', 'name' => $province->name] : null,
+                ])),
+                'covered' => match ($hamlet->status) {
+                    VillageHamlet::STATUS_REACHABLE => 'available',
+                    VillageHamlet::STATUS_NOT_REACHABLE => 'unavailable',
+                    default => null,
+                },
+                'hamlet_summary' => null,
+            ], $this->suggestionHaystack([
+                $hamlet->name,
+                $parentVillage->name,
+                $district?->name,
+                $regency?->name,
+                $province?->name,
+            ], 'Dusun'), $hamlet->name, 4);
+        }
+
+        // 3) Desa/kelurahan dari master wilayah. Nama yang sama di kecamatan
+        //    berbeda tetap hasil terpisah karena kuncinya kode desa.
+        $villageQuery = IndonesiaVillage::with([
+            'district:code,name,regency_code',
+            'district.regency:code,name,province_code',
+            'district.regency.province:code,name',
+        ])
+            ->where('is_active', true)
+            ->select(['code', 'district_code', 'name']);
+
+        $villageRows = (clone $villageQuery)
+            ->where('name', 'like', $escaped . '%')
+            ->orderBy('name')
+            ->limit(40)
+            ->get();
+
+        if ($villageRows->count() < 40) {
+            $villageRows = $villageRows->concat(
+                (clone $villageQuery)
+                    ->where('name', 'like', '%' . $escaped . '%')
+                    ->orderBy('name')
+                    ->limit(60)
+                    ->get()
+            );
+        }
+
+        foreach (array_slice($tokens, 0, 3) as $token) {
+            if ($villageRows->count() >= 150) {
+                break;
+            }
+
+            $villageRows = $villageRows->concat(
+                (clone $villageQuery)
+                    ->where('name', 'like', $this->escapeLike($token) . '%')
+                    ->orderBy('name')
+                    ->limit(30)
+                    ->get()
+            );
+        }
+
+        $villageRows = $villageRows->unique('code')->values();
+        $villageCodeSet = [];
+
+        foreach ($villageRows as $village) {
+            $district = $village->district;
+            $regency = $district?->regency;
+            $province = $regency?->province;
+            $villageCodeSet[(string) $village->code] = true;
+
+            $push([
+                'label' => $village->name,
+                'code' => (string) $village->code,
+                'level' => 'village',
+                'city' => $regency?->name,
+                'district' => $district?->name,
+                'province' => $province?->name,
+                'parents' => array_values(array_filter([
+                    $district ? ['level' => 'district', 'name' => $district->name] : null,
+                    $regency ? ['level' => 'regency', 'name' => $regency->name] : null,
+                    $province ? ['level' => 'province', 'name' => $province->name] : null,
+                ])),
+                'covered' => null,
+                'hamlet_summary' => null,
+            ], $this->suggestionHaystack([
+                $village->name,
+                $district?->name,
+                $regency?->name,
+                $province?->name,
+            ], CoverageHierarchy::levelLabel('village')), $village->name, 3);
+        }
+
+        // Desa pada data cakupan yang tidak ada di master tetap dicari lewat
+        // kode resminya agar hasil lama tidak hilang.
+        foreach ($codedCoverage as $code => $coverage) {
+            if (isset($villageCodeSet[(string) $code])) {
+                continue;
+            }
+
+            $push([
+                'label' => $coverage->area_name,
+                'code' => (string) $code,
+                'level' => 'village',
+                'city' => $coverage->city,
+                'district' => $coverage->district,
+                'province' => $coverage->province,
+                'parents' => array_values(array_filter([
+                    $coverage->district ? ['level' => 'district', 'name' => $coverage->district] : null,
+                    $coverage->city ? ['level' => 'regency', 'name' => $coverage->city] : null,
+                    $coverage->province ? ['level' => 'province', 'name' => $coverage->province] : null,
+                ])),
+                'covered' => $coverage->status,
+                'hamlet_summary' => null,
+            ], $this->suggestionHaystack([
+                $coverage->area_name,
+                $coverage->district,
+                $coverage->city,
+                $coverage->province,
+            ], CoverageHierarchy::levelLabel('village')), (string) $coverage->area_name, 3);
+        }
+
+        // 4) Area cakupan tanpa kode wilayah resmi (data lama). Tetap tampil
+        //    sebagai hasil tanpa level administratif.
+        foreach ($areaCoverage as $coverage) {
+            $push([
+                'label' => $coverage->area_name,
+                'code' => null,
+                'level' => null,
+                'city' => $coverage->city,
+                'district' => $coverage->district,
+                'province' => $coverage->province,
+                'parents' => array_values(array_filter([
+                    $coverage->district ? ['level' => 'district', 'name' => $coverage->district] : null,
+                    $coverage->city ? ['level' => 'regency', 'name' => $coverage->city] : null,
+                    $coverage->province ? ['level' => 'province', 'name' => $coverage->province] : null,
+                ])),
+                'covered' => $coverage->status,
+                'hamlet_summary' => null,
+            ], $this->suggestionHaystack([
+                $coverage->area_name,
+                $coverage->district,
+                $coverage->city,
+                $coverage->province,
+            ]), (string) $coverage->area_name, 3);
+        }
+
+        // 5) Kecamatan, kabupaten/kota, lalu provinsi. Setiap tingkat dicari
+        //    terpisah agar nama seperti "Beringin" yang ada di beberapa tingkat
+        //    administratif tetap muncul, tidak tertutup hasil desa.
+        $terms = array_values(array_unique(array_filter([
+            $escaped,
+            ...array_map(fn ($token) => $this->escapeLike($token), array_slice($tokens, 0, 2)),
+        ])));
+
+        $districtRows = collect();
+
+        foreach ($terms as $term) {
+            if ($districtRows->count() >= 80) {
+                break;
+            }
+
+            $districtRows = $districtRows->concat(
+                IndonesiaDistrict::with([
+                    'regency:code,name,province_code',
+                    'regency.province:code,name',
+                ])
+                    ->where('name', 'like', '%' . $term . '%')
+                    ->orderBy('name')
+                    ->limit(40)
+                    ->get(['code', 'regency_code', 'name'])
+            );
+        }
+
+        foreach ($districtRows->unique('code') as $district) {
+            $regency = $district->regency;
+            $province = $regency?->province;
+
+            $push([
+                'label' => $district->name,
+                'code' => (string) $district->code,
+                'level' => 'district',
+                'city' => $regency?->name,
+                'district' => null,
+                'province' => $province?->name,
+                'parents' => array_values(array_filter([
+                    $regency ? ['level' => 'regency', 'name' => $regency->name] : null,
+                    $province ? ['level' => 'province', 'name' => $province->name] : null,
+                ])),
+                'covered' => null,
+                'hamlet_summary' => null,
+            ], $this->suggestionHaystack([
+                $district->name,
+                $regency?->name,
+                $province?->name,
+            ], CoverageHierarchy::levelLabel('district')), $district->name, 2);
+        }
+
+        $regencyRows = collect();
+
+        foreach ($terms as $term) {
+            if ($regencyRows->count() >= 40) {
+                break;
+            }
+
+            $regencyRows = $regencyRows->concat(
+                IndonesiaRegency::with('province:code,name')
+                    ->where('name', 'like', '%' . $term . '%')
+                    ->orderBy('name')
+                    ->limit(20)
+                    ->get(['code', 'name', 'province_code'])
+            );
+        }
+
+        foreach ($regencyRows->unique('code') as $regency) {
+            $push([
+                'label' => $regency->name,
+                'code' => (string) $regency->code,
+                'level' => 'regency',
+                'city' => null,
+                'district' => null,
+                'province' => $regency->province?->name,
+                'parents' => array_values(array_filter([
+                    $regency->province ? ['level' => 'province', 'name' => $regency->province->name] : null,
+                ])),
+                'covered' => null,
+                'hamlet_summary' => null,
+            ], $this->suggestionHaystack([
+                $regency->name,
+                $regency->province?->name,
+            ], CoverageHierarchy::levelLabel('regency')), $regency->name, 1);
+        }
+
+        $provinceRows = collect();
+
+        foreach ($terms as $term) {
+            if ($provinceRows->count() >= 20) {
+                break;
+            }
+
+            $provinceRows = $provinceRows->concat(
+                IndonesiaProvince::where('name', 'like', '%' . $term . '%')
+                    ->orderBy('name')
+                    ->limit(15)
+                    ->get(['code', 'name'])
+            );
+        }
+
+        foreach ($provinceRows->unique('code') as $province) {
+            $push([
+                'label' => $province->name,
+                'code' => (string) $province->code,
+                'level' => 'province',
+                'city' => null,
+                'district' => null,
+                'province' => $province->name,
+                'parents' => [],
+                'covered' => null,
+                'hamlet_summary' => null,
+            ], $this->suggestionHaystack([
+                $province->name,
+            ], CoverageHierarchy::levelLabel('province')), $province->name, 0);
+        }
+
+        // Urutkan: kecocokan nama terbaik dulu, lalu tingkat administratif,
+        // lalu nama. Kuota per tingkat menjaga hasil dari tingkat lain tidak
+        // tenggelam oleh nama desa yang sangat umum.
+        usort($candidates, function (array $left, array $right): int {
+            return [
+                $left['_score'],
+                $left['_rank'],
+                mb_strtolower((string) $left['label']),
+            ] <=> [
+                $right['_score'],
+                $right['_rank'],
+                mb_strtolower((string) $right['label']),
+            ];
+        });
+
+        $limits = ['province' => 2, 'regency' => 2, 'district' => 3, 'village' => 5, 'hamlet' => 2];
+        $counts = [];
+        $results = [];
+
+        foreach ($candidates as $candidate) {
+            $bucket = $candidate['level'] ?? 'area';
+            $key = $bucket . ':' . ($bucket === 'hamlet'
+                ? ($candidate['hamlet_id'] ?? $candidate['code'])
+                : ($candidate['code'] ?? mb_strtolower((string) $candidate['label'])));
+
+            if (isset($seen[$key])) {
+                continue;
+            }
+
+            if (($counts[$bucket] ?? 0) >= ($limits[$bucket] ?? 2)) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $counts[$bucket] = ($counts[$bucket] ?? 0) + 1;
+
+            unset($candidate['_score'], $candidate['_rank']);
+            $results[] = $candidate;
+
+            if (count($results) >= $maxSuggestions) {
+                break;
             }
         }
 
-        // Tandai desa yang sudah memiliki ServiceCoverage atau data dusun aktif.
-        $villageCodes = collect($items)
+        // Ringkasan dusun dan status cakupan ditempelkan ke hasil akhir agar
+        // badge pada halaman publik tetap akurat.
+        $villageCodes = collect($results)
+            ->filter(fn ($item) => ($item['level'] ?? null) === 'village' && ! empty($item['code']))
             ->pluck('code')
-            ->filter()
             ->unique()
             ->values();
 
-        if ($villageCodes->isNotEmpty()) {
-            $statusRank = ['available' => 0, 'development' => 1, 'unavailable' => 2];
-            $coveredByCode = ServiceCoverage::active()
-                ->whereIn('village_code', $villageCodes)
-                ->get(['village_code', 'status'])
-                ->groupBy('village_code')
-                ->map(fn ($rows) => $rows->sortBy(
-                    fn ($row) => $statusRank[$row->status] ?? 3
-                )->first()->status);
+        $hamletSummaries = $this->summarizeHamletsByVillage($villageCodes);
 
-            $hamletSummaries = $this->summarizeHamletsByVillage($villageCodes);
+        foreach ($results as &$item) {
+            if (($item['level'] ?? null) === 'hamlet') {
+                continue;
+            }
 
-            foreach ($items as &$item) {
-                // Saran dusun sudah membawa status dusun sendiri; jangan ditimpa
-                // ringkasan desa agar badge-nya tidak menyesatkan.
-                if (($item['level'] ?? null) === 'hamlet') {
-                    continue;
-                }
+            $code = $item['code'] ?? null;
 
-                $code = $item['code'] ?? null;
-                if (!$code) {
-                    continue;
-                }
+            if (! $code) {
+                continue;
+            }
 
-                if (isset($coveredByCode[$code])) {
-                    $item['covered'] = $coveredByCode[$code];
-                }
+            if (isset($coveredByCode[$code])) {
+                $item['covered'] = $coveredByCode[$code];
+            }
 
-                if (isset($hamletSummaries[$code])) {
-                    $summary = $hamletSummaries[$code];
-                    $item['hamlet_summary'] = $summary;
-                    if ($item['covered'] === null && $summary['total'] > 0) {
-                        $item['covered'] = $summary['reachable'] > 0 ? 'available' : 'unavailable';
-                    }
+            if (isset($hamletSummaries[$code])) {
+                $summary = $hamletSummaries[$code];
+                $item['hamlet_summary'] = $summary;
+
+                if ($item['covered'] === null && $summary['total'] > 0) {
+                    $item['covered'] = $summary['reachable'] > 0 ? 'available' : 'unavailable';
                 }
             }
-            unset($item);
+        }
+        unset($item);
+
+        return response()->json(['suggestions' => $results]);
+    }
+
+    /**
+     * Teks pencarian satu hasil: label tingkat administratif, nama wilayah,
+     * dan seluruh nama induknya.
+     *
+     * @param  array<int, string|null>  $parts
+     */
+    private function suggestionHaystack(array $parts, ?string $levelLabel = null): string
+    {
+        $values = array_values(array_filter(
+            array_map(fn ($part) => is_string($part) ? trim($part) : '', $parts),
+            fn ($part) => $part !== ''
+        ));
+
+        if ($levelLabel !== null && $levelLabel !== '') {
+            array_unshift($values, $levelLabel);
         }
 
-        // 4) Kabupaten/kota, kecamatan, lalu provinsi. Kode resmi ikut dikirim
-        //    agar pengunjung bisa membuka peta administratif tingkat tersebut.
-        if (count($items) < 7) {
-            $regencies = IndonesiaRegency::where('name', 'like', "%{$escaped}%")
-                ->orderByRaw(
-                    "CASE
-                        WHEN name LIKE ? THEN 0
-                        WHEN name LIKE ? THEN 1
-                        ELSE 2
-                    END, name",
-                    [$escaped . '%', '% ' . $escaped . '%']
-                )
-                ->limit(10)
-                ->get(['code', 'name', 'province_code']);
+        return mb_strtolower(implode(' ', $values));
+    }
 
-            $provinceNames = IndonesiaProvince::whereIn(
-                'code',
-                $regencies->pluck('province_code')->unique()
-            )->pluck('name', 'code');
-
-            foreach ($regencies as $regency) {
-                if (count($items) >= 7) {
-                    break;
-                }
-
-                $items[] = [
-                    'label'    => $regency->name,
-                    'code'     => $regency->code,
-                    'level'    => 'regency',
-                    'city'     => $regency->name,
-                    'district' => null,
-                    'province' => $provinceNames[$regency->province_code] ?? null,
-                    'covered'  => null,
-                    'hamlet_summary' => null,
-                ];
+    /**
+     * @param  array<int, string>  $tokens
+     */
+    private function matchesAllTokens(string $haystack, array $tokens): bool
+    {
+        foreach ($tokens as $token) {
+            if (! str_contains($haystack, $token)) {
+                return false;
             }
         }
 
-        if (count($items) < 7) {
-            $districts = IndonesiaDistrict::with([
-                'regency:code,name,province_code',
-                'regency.province:code,name',
-            ])
-                ->where('name', 'like', "%{$escaped}%")
-                ->orderBy('name')
-                ->limit(10)
-                ->get(['code', 'regency_code', 'name']);
+        return true;
+    }
 
-            foreach ($districts as $district) {
-                if (count($items) >= 7) {
-                    break;
-                }
+    private function suggestionScore(string $name, string $query): int
+    {
+        $name = mb_strtolower(trim($name));
 
-                $items[] = [
-                    'label'    => $district->name,
-                    'code'     => $district->code,
-                    'level'    => 'district',
-                    'city'     => $district->regency?->name,
-                    'district' => $district->name,
-                    'province' => $district->regency?->province?->name,
-                    'covered'  => null,
-                    'hamlet_summary' => null,
-                ];
-            }
+        if ($name === $query) {
+            return 0;
         }
 
-        if (count($items) < 7) {
-            $provinces = IndonesiaProvince::where('name', 'like', "%{$escaped}%")
-                ->orderBy('name')
-                ->limit(10)
-                ->get(['code', 'name']);
-
-            foreach ($provinces as $province) {
-                if (count($items) >= 7) {
-                    break;
-                }
-
-                $items[] = [
-                    'label'    => $province->name,
-                    'code'     => $province->code,
-                    'level'    => 'province',
-                    'city'     => null,
-                    'district' => null,
-                    'province' => $province->name,
-                    'covered'  => null,
-                    'hamlet_summary' => null,
-                ];
-            }
+        if (str_starts_with($name, $query)) {
+            return 1;
         }
 
-        return response()->json(['suggestions' => array_slice($items, 0, 7)]);
+        if (str_contains($name, $query)) {
+            return 2;
+        }
+
+        return 3;
     }
 
     /**

@@ -135,11 +135,22 @@ function Home({ services, promos, articles, projects = [], coverageServices = []
                 />
             )}
 
-            {/* 3. SLA KECEPATAN: bukti layanan dalam angka, tepat setelah galeri */}
-            {showSla && <ServiceTargetsSection />}
+            {/* 3–4. SLA KECEPATAN & CEK JANGKAUAN: satu bidang latar bertekstur grid
+                agar kedua section terbaca menyatu, bukan dua blok terpisah. */}
+            {(showSla || showCoverage) && (
+                <div className="relative overflow-hidden bg-white">
+                    <div
+                        aria-hidden="true"
+                        className="tech-grid-pattern pointer-events-none absolute inset-0 opacity-70"
+                    />
 
-            {/* 4. CEK JANGKAUAN LAYANAN NDS */}
-            {showCoverage && <CoverageCheckSection settings={settings} coverageServices={coverageServices} />}
+                    {showSla && <ServiceTargetsSection />}
+
+                    {showCoverage && (
+                        <CoverageCheckSection settings={settings} coverageServices={coverageServices} />
+                    )}
+                </div>
+            )}
 
             {/* 5. PROMO PILIHAN: satu penawaran utama berukuran besar dengan panel
                 navy, lalu maksimal dua penawaran pendukung berbentuk baris ringkas.

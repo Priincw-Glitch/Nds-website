@@ -25,6 +25,7 @@ import {
     type HierarchyData,
 } from "@/Components/admin/CoverageHierarchyMap";
 import {
+    geocodeVillage,
     reverseGeocodeCoordinate,
     type ReverseGeocodeResult,
 } from "@/utils/geocodeVillage";
@@ -68,6 +69,7 @@ interface RegionSuggestion {
     city?: string | null;
     district?: string | null;
     province?: string | null;
+    parents?: Array<{ level: CoverageLevel | "hamlet" | null; name: string }>;
 }
 
 interface PageProps {
@@ -120,6 +122,32 @@ const COVERAGE_STATUS: Record<
 };
 
 const TARGET_STORAGE_KEY = "admin:coverage-target";
+
+// Hierarki induk dari hasil pencarian: tingkat administratif ditulis sebagai
+// teks sekunder, provinsi selalu menjadi konteks terakhir.
+function suggestionHierarchy(suggestion: RegionSuggestion): string {
+    const parents = suggestion.parents ?? [];
+
+    if (parents.length > 0) {
+        return parents
+            .map((parent) => {
+                if (!parent.name) return "";
+                // Nama kabupaten/kota dan provinsi sudah memuat jenisnya
+                // ("Kabupaten Deli Serdang"), jadi hanya kecamatan dan desa
+                // yang perlu diberi label tingkat.
+                if (parent.level !== "district" && parent.level !== "village") {
+                    return parent.name;
+                }
+                return `${LEVEL_LABEL[parent.level]} ${parent.name}`;
+            })
+            .filter(Boolean)
+            .join(" · ");
+    }
+
+    return [suggestion.district, suggestion.city, suggestion.province]
+        .filter(Boolean)
+        .join(" · ");
+}
 
 function isCoverageTarget(value: unknown): value is CoverageTarget {
     if (!value || typeof value !== "object") return false;
@@ -179,6 +207,15 @@ function parseCoordPair(latRaw: string, lngRaw: string) {
     if (!isValidCoordinatePair(lat, lng)) return null;
     return { lat, lng };
 }
+
+// Zoom proporsional per tingkat administratif, dipakai hanya saat peta harus
+// memusatkan wilayah yang tidak memiliki polygon maupun bounding box BIG.
+const LEVEL_ZOOM: Record<CoverageLevel, number> = {
+    province: 7,
+    regency: 10,
+    district: 13,
+    village: 15,
+};
 
 const STATUS_OPTIONS: Array<{
     value: PolicyStatus;
@@ -308,6 +345,65 @@ export default function CoveragesIndex({ services, initialVillageCode = null }: 
             alive = false;
         };
     }, [target?.level, target?.code, refreshToken]);
+
+    /* ---------------------------------------------------------------- */
+    /* Pusat pengganti saat polygon & bounds BIG tidak tersedia         */
+    /* ---------------------------------------------------------------- */
+
+    const [mapFallbackCenter, setMapFallbackCenter] = useState<{
+        lat: number;
+        lng: number;
+        zoom: number;
+        key: string;
+    } | null>(null);
+
+    // Pusat wilayah sebelumnya tidak boleh dipakai untuk wilayah baru.
+    useEffect(() => {
+        setMapFallbackCenter(null);
+    }, [target?.level, target?.code]);
+
+    useEffect(() => {
+        if (!hierarchy) return;
+
+        const hasGeometry = (hierarchy.geojson?.features?.length ?? 0) > 0;
+        const hasBounds = Boolean(hierarchy.boundary?.bounds);
+        const hasChildCoordinates = hierarchy.children.some(
+            (child) =>
+                typeof child.latitude === "number" && typeof child.longitude === "number"
+        );
+
+        // Peta sudah punya sumber framing yang sah; tidak perlu geocoder.
+        if (hasGeometry || hasBounds || hasChildCoordinates) return;
+
+        const crumbName = (level: CoverageLevel) =>
+            hierarchy.breadcrumb.find((crumb) => crumb.level === level)?.name ?? null;
+
+        const controller = new AbortController();
+        const key = `${hierarchy.level}:${hierarchy.code}`;
+        const isVillage = hierarchy.level === "village";
+        const isDistrict = hierarchy.level === "district";
+
+        void geocodeVillage(
+            {
+                name: hierarchy.region.name,
+                district: isVillage ? crumbName("district") : null,
+                city: isVillage || isDistrict ? crumbName("regency") : null,
+                province: crumbName("province"),
+            },
+            controller.signal
+        ).then((found) => {
+            if (controller.signal.aborted || !found) return;
+
+            setMapFallbackCenter({
+                lat: found.lat,
+                lng: found.lng,
+                zoom: LEVEL_ZOOM[hierarchy.level] ?? 13,
+                key,
+            });
+        });
+
+        return () => controller.abort();
+    }, [hierarchy]);
 
     /* ---------------------------------------------------------------- */
     /* Data dusun & cakupan layanan desa terpilih                       */
@@ -932,6 +1028,7 @@ export default function CoveragesIndex({ services, initialVillageCode = null }: 
                         }}
                         focusedHamletId={focusedHamletId}
                         selectedHamletId={selectedHamletId}
+                        fallbackCenter={mapFallbackCenter}
                         resetViewKey={resetViewKey}
                     />
 
@@ -975,29 +1072,38 @@ export default function CoveragesIndex({ services, initialVillageCode = null }: 
                                             {searching ? "Mencari wilayah..." : "Wilayah tidak ditemukan."}
                                         </p>
                                     ) : (
-                                        suggestions.map((suggestion, index) => (
-                                            <button
-                                                key={`${suggestion.level}:${suggestion.code}:${suggestion.hamlet_id ?? index}`}
-                                                type="button"
-                                                onMouseDown={(event) => event.preventDefault()}
-                                                onClick={() => chooseSuggestion(suggestion)}
-                                                className="flex w-full cursor-pointer items-start justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-[#F6F8FC]"
-                                            >
-                                                <span className="min-w-0">
-                                                    <span className="block truncate text-xs font-semibold text-navy">
-                                                        {suggestion.label}
+                                        suggestions.map((suggestion, index) => {
+                                            const hierarchy = suggestionHierarchy(suggestion);
+
+                                            return (
+                                                <button
+                                                    key={`${suggestion.level}:${suggestion.code}:${suggestion.hamlet_id ?? index}`}
+                                                    type="button"
+                                                    title={
+                                                        hierarchy
+                                                            ? `${suggestion.label} · ${hierarchy}`
+                                                            : suggestion.label
+                                                    }
+                                                    onMouseDown={(event) => event.preventDefault()}
+                                                    onClick={() => chooseSuggestion(suggestion)}
+                                                    className="flex w-full cursor-pointer flex-col items-start gap-0.5 px-3 py-2 text-left transition-colors hover:bg-[#F6F8FC]"
+                                                >
+                                                    <span className="flex w-full min-w-0 items-baseline gap-2">
+                                                        <span className="truncate text-xs font-semibold text-navy">
+                                                            {suggestion.label}
+                                                        </span>
+                                                        <span className="shrink-0 text-[10px] font-medium text-slate">
+                                                            {suggestion.level
+                                                                ? LEVEL_LABEL[suggestion.level]
+                                                                : "Area"}
+                                                        </span>
                                                     </span>
-                                                    <span className="block truncate text-[11px] text-body-text">
-                                                        {[suggestion.district, suggestion.city, suggestion.province]
-                                                            .filter(Boolean)
-                                                            .join(", ") || "Indonesia"}
+                                                    <span className="block w-full truncate text-[11px] leading-snug text-body-text">
+                                                        {hierarchy || "Indonesia"}
                                                     </span>
-                                                </span>
-                                                <span className="shrink-0 rounded border border-border-soft bg-[#F6F8FC] px-1.5 py-0.5 text-[10px] font-semibold text-slate">
-                                                    {suggestion.level ? LEVEL_LABEL[suggestion.level] : "Area"}
-                                                </span>
-                                            </button>
-                                        ))
+                                                </button>
+                                            );
+                                        })
                                     )}
                                 </div>
                             )}
